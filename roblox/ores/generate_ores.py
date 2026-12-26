@@ -33,27 +33,35 @@ def frame(n):
 
 def unit(v): return v / np.linalg.norm(v)
 
-def rock(rng, n, depth):
-    """Chiselled cube. Vertices only move inward, so blocks still tile on a grid."""
-    cache, tris = {}, []
-    def vert(p):
-        k = tuple(np.round(p, 4))
-        if k not in cache:
-            edge = np.abs(np.abs(p) - H) < 1e-6
-            q = p + np.where(edge, 0, rng.uniform(-.22, .22, 3) * SIZE / n)
-            q = q - np.where(edge, np.sign(p) * rng.uniform(0, depth, 3), 0)
-            if edge.sum() >= 2:  # chip the edges and corners
-                q = q - np.where(edge, np.sign(p) * rng.uniform(.06, .22), 0)
-            cache[k] = q
-        return cache[k]
+def rock(rng, n, anchors):
+    """Exact cube with a small even bevel. Edges are identical on every block so they tile;
+    only the inside of each face is chiselled, and it is carved deeper where ore sits."""
+    tris, bev, W = [], .07, H - .07
     for nrm in AXES:
-        a, b = frame(nrm)
-        P = lambda i, j: vert(nrm * H + a * (i / n * SIZE - H) + b * (j / n * SIZE - H))
+        a, b = frame(nrm); grid = {}
+        for i in range(n + 1):
+            for j in range(n + 1):
+                p = nrm * H + a * (i / n * 2 - 1) * W + b * (j / n * 2 - 1) * W
+                if 0 < i < n and 0 < j < n:
+                    p = p + (a * rng.uniform(-.27, .27) + b * rng.uniform(-.27, .27)) * SIZE / n
+                    near = min((np.linalg.norm(p - c) - r for c, r in anchors), default=9)
+                    p = p - nrm * (.2 if near < .1 else rng.uniform(0, .1))
+                grid[i, j] = p
         for i in range(n):
             for j in range(n):
-                q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]
+                q = [grid[i, j], grid[i + 1, j], grid[i + 1, j + 1], grid[i, j + 1]]
                 split = [(0, 1, 2), (0, 2, 3)] if rng.random() < .5 else [(0, 1, 3), (1, 2, 3)]
                 tris += [[q[x] for x in t] for t in split]
+    for x in range(3):  # bevel strips and corners
+        y, z = (x + 1) % 3, (x + 2) % 3
+        for sy in (1, -1):
+            for sz in (1, -1):
+                def pt(vx, vy, vz):
+                    p = np.zeros(3); p[x], p[y], p[z] = vx, vy, vz; return p
+                q = [pt(-W, sy * H, sz * W), pt(W, sy * H, sz * W), pt(W, sy * W, sz * H), pt(-W, sy * W, sz * H)]
+                tris += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+    for c in np.array(np.meshgrid(*[(1, -1)] * 3)).T.reshape(-1, 3):
+        tris.append([c * [H, W, W], c * [W, H, W], c * [W, W, H]])
     return tris
 
 def hull_rings(rings, tip=None):
@@ -77,9 +85,10 @@ def crystal(c, d, length, r, rng):
                       c + d * length + a * r * .15)
 
 def nugget(c, n, r, rng):
+    """c lies on the block face; the stone is set into it."""
     a, b = frame(n); ph = rng.uniform(0, 6)
-    return hull_rings([ring(c - n * .3, a, b, r, 7, rng, .14, ph), ring(c + n * .1, a, b, r * .95, 7, rng, .14, ph),
-                       ring(c + n * rng.uniform(.2, .28), a, b, r * .55, 7, rng, .14, ph)])
+    return hull_rings([ring(c - n * .3, a, b, r, 7, rng, .13, ph), ring(c - n * .13, a, b, r * .97, 7, rng, .13, ph),
+                       ring(c - n * .03, a, b, r * .58, 7, rng, .13, ph)], c)
 
 def vein(pts, n, w, rng):
     """Jagged ridge following pts across a face."""
@@ -107,25 +116,25 @@ def ore_parts(shape, rng):
     if shape == "none": return tris, anchors
     for f, n in enumerate(AXES):
         a, b = frame(n)
-        at = lambda u, v: n * (H - (.16 if shape == "vein" else .1)) + a * u + b * v
+        at = lambda u, v: n * (H - (.17 if shape == "vein" else 0)) + a * u + b * v
         flip = rng.choice([-1, 1])
         if shape == "nugget":
             spots = [(-.95, .8 * flip, .56), (.85, .95 * flip, .36), (.65, -.65 * flip, .62), (-.85, -.95 * flip, .33), (-.05, .1, .25)]
             for u, v, r in spots:
                 c = at(u + rng.uniform(-.2, .2), v + rng.uniform(-.2, .2)); anchors.append((c, r))
-                tris += outward(nugget(c, n, r * rng.uniform(.9, 1.1), rng), c - n * .1)
+                tris += outward(nugget(c, n, r * rng.uniform(.9, 1.1), rng), c - n * .15)
         elif shape in ("crystal", "shard"):
-            big = shape == "crystal"
-            for u, v in ((-.75, .65 * flip), (.8, -.7 * flip)):
-                base = at(u + rng.uniform(-.2, .2), v + rng.uniform(-.2, .2)); ph = rng.uniform(0, 6)
-                anchors.append((base, .6))
-                for k in range(4 if big else 3):
-                    ang = ph + k * 2.1; off = a * np.cos(ang) + b * np.sin(ang)
-                    main = k == 0
-                    d = unit(n + off * (.25 if main else .8))
-                    c = base + off * (0 if main else .33)
-                    L, r = ((.95, .27) if main else (rng.uniform(.5, .7), .17)) if big else ((.5, .42) if main else (.36, .3))
-                    tris += outward(crystal(c, d, L, r, rng), c + d * .1)
+            thin = shape == "crystal"  # crystals lie in the face, fanning out from a point
+            for u, v in ((-.8, .75 * flip), (.8, -.75 * flip)):
+                base = at(u + rng.uniform(-.12, .12), v + rng.uniform(-.12, .12)); ph = rng.uniform(0, 6)
+                for k in range(5 if thin else 3):
+                    ang = ph + k * 2 * np.pi / (5 if thin else 3) + rng.uniform(-.2, .2)
+                    d = a * np.cos(ang) + b * np.sin(ang)
+                    L, r = (rng.uniform(.68, .92) if k % 2 else rng.uniform(.45, .62), rng.uniform(.18, .24)) if thin else (rng.uniform(.5, .75), rng.uniform(.34, .42))
+                    c = base - n * r + d * .12
+                    anchors += [(base + d * L * t, r) for t in (.15, .6)]
+                    piece = [[p - n * max(0, np.dot(p, n) - H) for p in t] for t in crystal(c, d, L, r, rng)]
+                    tris += outward(piece, c + d * .1)
         elif shape == "vein":
             xs = np.linspace(-1.5, 1.5, 7)
             ys = [(.55 if i % 2 else -.35) * flip + rng.uniform(-.25, .25) for i in range(7)]
@@ -169,21 +178,21 @@ def textures():
 def build(i, name):
     rockc, orec, hi, shape, *_, glow = ORES[name]
     rng = np.random.default_rng(100 + i)
-    body = outward(rock(rng, 4 if shape == "shard" else 6, .3 if shape == "shard" else .17), np.zeros(3))
     ore, anchors = ore_parts(shape, rng)
+    body = outward(rock(rng, 6 if shape == "shard" else 8, anchors), np.zeros(3))
     P, N, UV = [], [], []
     for tris, is_ore in ((body, False), (ore, True)):
         for t in tris:
             g = np.cross(t[1] - t[0], t[2] - t[0])
             if np.linalg.norm(g) < 1e-7: continue
-            n = unit(g); facet = rng.uniform(-.13, .13) + n[1] * .06
+            n = unit(g); facet = rng.uniform(-.1, .1)
             for p in t:
                 out = np.abs(p).max() - H
                 if is_ore:
-                    s, v = .46 + facet * 1.4 + np.clip(out, -.2, .7) * .55, 64
+                    s, v = .46 + facet * 1.4 + np.clip(out, -.2, 0) * 1.2 + .06, 64
                 else:
                     near = min((np.linalg.norm(p - c) - r for c, r in anchors), default=9)
-                    s, v = .5 + facet + p[1] * .035 + min(out, 0) * .5, 8
+                    s, v = .5 + facet + min(out, 0) * .6, 8
                     if glow: v = 8 + 32 * np.clip(1 - near / .75, 0, 1)
                     else: s -= .22 * np.clip(1 - near / .5, 0, 1)
                 P.append(p); N.append(n); UV.append((np.clip(s, .02, .98), (i * BAND + v) / TEX))
