@@ -6,6 +6,7 @@ from PIL import Image
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 SIZE, TEX, BAND = 4.0, 1024, 80
+RAMP = 64  # shades are packed into few pixels so colours don't bleed on thin triangles
 H = SIZE / 2
 
 # name: rock colour, ore colour, ore highlight, shape, metalness, roughness, glow
@@ -159,7 +160,7 @@ def ramp(mid, hi, x):
 
 def textures():
     col, orm = np.zeros((TEX, TEX, 3)), np.zeros((TEX, TEX, 3))
-    emi = np.zeros((TEX, TEX, 3)); x = np.linspace(0, 1, TEX)
+    emi = np.zeros((TEX, TEX, 3)); x = np.clip(np.arange(TEX) / RAMP, 0, 1)
     for i, (rockc, orec, hi, _, metal, rough, glow) in enumerate(ORES.values()):
         y = i * BAND
         r = ramp(rockc, np.minimum(np.array(rockc) * 1.45 + 12, 255), x)
@@ -195,26 +196,26 @@ def build(i, name):
                     s, v = .5 + facet + min(out, 0) * .6, 8
                     if glow: v = 8 + 32 * np.clip(1 - near / .75, 0, 1)
                     else: s -= .22 * np.clip(1 - near / .5, 0, 1)
-                P.append(p); N.append(n); UV.append((np.clip(s, .02, .98), (i * BAND + v) / TEX))
+                P.append(p); N.append(n); UV.append((np.clip(s, .02, .98) * RAMP / TEX, (i * BAND + v) / TEX))
     return [np.array(x, "<f4") for x in (P, N, UV)]
 
-def glb(path, names, tex):
+def glb(path, names, tex, make=None, mat="OreAtlas"):
     blob, views, acc, meshes, nodes = b"", [], [], [], []
     def view(b):
         nonlocal blob
         views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(b)}); blob += b + b"\0" * (-len(b) % 4)
         return len(views) - 1
     for k, name in enumerate(names):
-        arr = build(list(ORES).index(name), name); ids = []
+        arr = make(name) if make else build(list(ORES).index(name), name); ids = []
         for a, ty in zip(arr, ("VEC3", "VEC3", "VEC2")):
             acc.append({"bufferView": view(a.tobytes()), "componentType": 5126, "count": len(a), "type": ty,
                         "min": a.min(0).tolist(), "max": a.max(0).tolist()}); ids.append(len(acc) - 1)
         meshes.append({"name": name, "primitives": [{"attributes": dict(zip(("POSITION", "NORMAL", "TEXCOORD_0"), ids)), "material": 0}]})
         nodes.append({"name": name, "mesh": k, "translation": [(k % 4) * 7., 0., (k // 4) * 7.] if len(names) > 1 else [0., 0., 0.]})
-        if len(names) == 1: print(f"{name:11} {len(arr[0]) // 3:5} triangles  size {np.ptp(arr[0], 0).round(2)}")
+        if len(names) == 1: print(f"{name:18} {len(arr[0]) // 3:5} triangles  size {np.ptp(arr[0], 0).round(2)}")
     img = [{"bufferView": view(t), "mimeType": "image/png"} for t in tex]
     doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
-           "materials": [{"name": "OreAtlas", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 1}},
+           "materials": [{"name": mat, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 1}},
                           "emissiveTexture": {"index": 2}, "emissiveFactor": [1, 1, 1]}],
            "textures": [{"source": s} for s in range(3)], "images": img, "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
     j = json.dumps(doc).encode(); j += b" " * (-len(j) % 4)
