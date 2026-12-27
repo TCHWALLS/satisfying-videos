@@ -29,7 +29,7 @@ def rot(rx=0, ry=0, rz=0):
             @ np.array([[c(z), -s(z), 0], [s(z), c(z), 0], [0, 0, 1]]))
 
 class Kit:
-    def __init__(s, seed=1): s.rng = np.random.default_rng(seed); s.parts = {}; s.cur = "Body"; s.R, s.T = np.eye(3), np.zeros(3)
+    def __init__(s, seed=1): s.rng = np.random.default_rng(seed); s.parts = {}; s.solid = 0; s.cur = "Body"; s.R, s.T = np.eye(3), np.zeros(3)
     @contextmanager
     def part(s, name): old, s.cur = s.cur, name; yield; s.cur = old
     @contextmanager
@@ -41,10 +41,10 @@ class Kit:
         a, b, c = (s.R @ p + s.T for p in (a, b, c)); g = np.cross(b - a, c - a); L = np.linalg.norm(g)
         if L < 1e-8: return
         u = np.clip(.52 + tone + s.rng.uniform(-var, var), .03, .97) * RAMP / TEX; v = (ROWS.index(row) + .5) * ROW / TEX
-        s.parts.setdefault(s.cur, []).append((a, b, c, g / L, u, v))
+        s.parts.setdefault(s.cur, []).append((a, b, c, g / L, u, v, s.solid, row))
     def loft(s, rings, row, end=None, tone=0, var=.03, caps=True):
         """Closed solid through a list of rings; row can be one per segment."""
-        rings = [np.asarray(r, float) for r in rings]; m = len(rings[0]); T = []
+        s.solid += 1; rings = [np.asarray(r, float) for r in rings]; m = len(rings[0]); T = []
         for q, (u, v) in enumerate(zip(rings, rings[1:])):
             r = row[q] if isinstance(row, (list, tuple)) else row
             for i in range(m): j = (i + 1) % m; T += [(u[i], u[j], v[j], r), (u[i], v[j], v[i], r)]
