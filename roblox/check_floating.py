@@ -37,7 +37,7 @@ def check(kit, ground=None):
 
 if __name__ == "__main__":
     bad = 0
-    for d, m in (("machines", "generate_machines"), ("stations", "generate_stations")):
+    for d, m in (("machines", "generate_machines"), ("stations", "generate_stations"), ("deposits", "generate_deposits")):
         sp = importlib.util.spec_from_file_location(m, f"{HERE}/{d}/{m}.py"); mod = importlib.util.module_from_spec(sp); sp.loader.exec_module(mod)
         for g in mod.GROUPS.values():
             for name, f in g.items():
