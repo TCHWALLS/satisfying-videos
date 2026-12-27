@@ -260,10 +260,26 @@ def tipped(row, edge, chip):
         for y in (.86, .94, 1.02): s.rod([(0, y - .04, 0), (0, y + .04, 0)], [.095] * 2, "fiber", 6, .03, "fiber")
     return f
 
+def shovel(s):
+    s.handle(-1.5, 2.7, .16, .6)
+    s.plate([(v3(0, y, .1 * (y > 2.5)), X, Z, w, w, t, t * .5) for y, w, t in ((2.0, .2, .2), (2.3, .3, .2), (2.5, .56, .13), (3.3, .62, .11), (3.75, .5, .08), (4.0, .26, .04))], ["wood"] * 3 + ["pale", "char"])
+    for y in (2.2,): s.peg((0, y, .2), Z); s.peg((0, y, -.2), -Z)
+
+def st_shovel(s):
+    s.handle(-1.5, 2.9, .16, .6)
+    s.plate([(v3(0, y, 0), X, Z, w, w, t, t * .4) for y, w, t in ((2.35, .3, .16), (2.55, .56, .2), (3.0, .66, .19), (3.5, .6, .15), (3.85, .4, .1), (4.15, .06, .03))], ["stone"] * 3 + ["flint"] * 2, .035, var=.1)
+    s.lash(2.68, .2, .2, .2)
+
+def cu_shovel(s):
+    s.fine_handle(-1.5, 2.5, .15, .6)
+    s.plate([(v3(0, y, .1 * np.sin(max(0, y - 2.4) * 1.9)), X, Z, w, w, t, .02) for y, w, t in ((2.3, .22, .1), (2.45, .56, .09), (2.7, .62, .08), (3.4, .62, .07), (3.8, .42, .05), (4.05, .04, .02))], ["copper"] * 4 + ["shine"], var=.03)
+    s.rod([(0, y, 0) for y in (1.85, 1.92, 2.4, 2.95)], [.19, .24, .22, .08], "copper", 8, 0, "shine"); s.rivet(0, 2.15, .22)
+
 TOOLS = {"Wood_Pickaxe": pickaxe, "Wood_Axe": axe, "Wood_Hoe": hoe, "Wood_Mallet": mallet,
          "Wood_Sword": sword, "Wood_WarHammer": war_hammer, "Wood_Bow": bow, "Wood_Arrow": arrow,
          "Stone_Pickaxe": st_pickaxe, "Stone_Axe": st_axe, "Stone_Hoe": st_hoe, "Stone_Sword": st_sword, "Stone_WarHammer": st_war_hammer, "Stone_Arrow": tipped("stone", "flint", .015),
-         "Copper_Pickaxe": cu_pickaxe, "Copper_Axe": cu_axe, "Copper_Hoe": cu_hoe, "Copper_Sword": cu_sword, "Copper_WarHammer": cu_war_hammer, "Copper_Arrow": tipped("copper", "shine", 0)}
+         "Copper_Pickaxe": cu_pickaxe, "Copper_Axe": cu_axe, "Copper_Hoe": cu_hoe, "Copper_Sword": cu_sword, "Copper_WarHammer": cu_war_hammer, "Copper_Arrow": tipped("copper", "shine", 0),
+         "Wood_Shovel": shovel, "Stone_Shovel": st_shovel, "Copper_Shovel": cu_shovel}
 
 def build(name):
     s = Mesh(900 + list(TOOLS).index(name)); TOOLS[name](s)
