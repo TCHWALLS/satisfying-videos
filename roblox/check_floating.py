@@ -39,14 +39,14 @@ def check(kit, ground=True):
 
 if __name__ == "__main__":
     bad = 0
-    for d, m in (("machines", "generate_machines"), ("stations", "generate_stations"), ("deposits", "generate_deposits"), ("tools", "generate_advanced_tools"), ("armor", "generate_armor"), ("accessories", "generate_accessories")):
+    for d, m in (("machines", "generate_machines"), ("stations", "generate_stations"), ("deposits", "generate_deposits"), ("tools", "generate_advanced_tools"), ("armor", "generate_armor"), ("accessories", "generate_accessories"), ("creatures", "generate_creatures")):
         kit.P.clear(); kit.P.update(PALETTE); kit.ROWS[:] = list(PALETTE)
         sp = importlib.util.spec_from_file_location(m, f"{HERE}/{d}/{m}.py"); mod = importlib.util.module_from_spec(sp); sp.loader.exec_module(mod)
         for g in mod.GROUPS.values():
             for name, f in g.items():
-                k = Kit(1); f(k); fl = []
+                k = getattr(mod, 'Rig', Kit)(1); f(k); getattr(mod, 'fuse', lambda k: k)(k); fl = []
                 for sub in ([{p: t} for p, t in k.parts.items()] if d == "armor" else [k.parts]):  # armor parts sit on separate limbs
-                    k.parts = sub; fl += check(k, d not in ("tools", "armor", "accessories"))[0]
+                    k.parts = sub; fl += check(k, d not in ("tools", "armor", "accessories", "creatures"))[0]
                 bad += len(fl)
                 if fl: print(f"{name}: {len(fl)} loose"); [print("    ", *x) for x in fl[:9]]
     print("loose pieces:", bad); sys.exit(bool(bad))
