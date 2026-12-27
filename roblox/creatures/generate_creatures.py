@@ -185,7 +185,8 @@ def magmaslime(s):
         s.rock((0, 2.12, 0), (.85, .36, .85), "crust")
         with s.bone("Flame", (0, 2.3, 0)): s.gem((0, 2.3, 0), Y, 1.1, .4, "volt", 6); [s.gem((np.cos(t) * .3, 2.3, np.sin(t) * .3), V(np.cos(t) * .5, 1, np.sin(t) * .5), .75, .26, "fire", 5) for t in np.arange(5) * TAU / 5]
 def thornspitter(s):
-    s.lathe((0, 0, 0), [(0, .95), (.2, 1.0), (.5, .55), (.7, .4)], "bark", 9); [s.rod((np.cos(t) * .5, .25, np.sin(t) * .5), (np.cos(t) * 1.35, .06, np.sin(t) * 1.35), .16, "bark", .04, 6) for t in np.arange(5) * TAU / 5 + .3]
+    with s.bone("Base", (0, 0, 0)):
+        s.lathe((0, 0, 0), [(0, .95), (.2, 1.0), (.5, .55), (.7, .4)], "bark", 9); [s.rod((np.cos(t) * .5, .25, np.sin(t) * .5), (np.cos(t) * 1.35, .06, np.sin(t) * 1.35), .16, "bark", .04, 6) for t in np.arange(5) * TAU / 5 + .3]
     for k in range(4):
         t = k * TAU / 4 + .78; d = V(np.cos(t), 0, np.sin(t))
         with s.bone(f"Leaf{k + 1}", d * .4 + Y * .5): s.feather(d * .3 + Y * .5, d + Y * .45, 1.7, .5, "leaf", "moss", Y, .08)

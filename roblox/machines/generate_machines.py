@@ -31,7 +31,7 @@ def straight(t):
     return f
 
 def corner(t):
-    """Enters from the back, leaves to the right (+X)."""
+    """Enters from the back, leaves to +X, which is a left turn for the items."""
     def f(s):
         c = T[t]; o = V(2, 0, -2); A = np.linspace(np.pi, np.pi / 2, 9)
         def arc(r0, r1, y0, y1, row):
@@ -42,6 +42,13 @@ def corner(t):
         for a in np.radians([164, 135, 106]):
             p = o + V(np.cos(a), 0, np.sin(a)) * 2
             with s.part("Belt"), s.at(p[0], 2, p[2], 180 - np.degrees(a)): [s.box((i * .36, .03, 0), (.86, .06, .2), c["m"], 0, ry=i * 32) for i in (-1, 1)]
+    return f
+
+def corner_right(t):
+    """Mirror image of corner(): enters from the back, leaves to -X, which is a right turn for the items."""
+    def f(s):
+        corner(t)(s); m = lambda p: V(-p[0], p[1], p[2])
+        for k, ts in s.parts.items(): s.parts[k] = [(m(a), m(c), m(b), m(n), *rest) for a, b, c, n, *rest in ts]
     return f
 
 def ramp_(t):
@@ -371,7 +378,7 @@ def incinerator(s):  # 2x2
 
 GROUPS = {
     "AllConveyors": {**{f"Conveyor_{t}": straight(t) for t in T}, **{f"Corner_{t}": corner(t) for t in T}, **{f"Ramp_{t}": ramp_(t) for t in T},
-                     "Splitter": splitter, "Merger": merger, "Filter": filter_, "OverflowGate": overflow, "Tunnel": tunnel, "Lift": lift},
+                     "Splitter": splitter, "Merger": merger, "Filter": filter_, "OverflowGate": overflow, "Tunnel": tunnel, "Lift": lift, **{f"CornerRight_{t}": corner_right(t) for t in T}},
     "AllDrillsGathering": {**{f"Drill_{t}": drill(t) for t in T}, "AutoChopper": chopper, "Planter": planter, "Harvester": harvester, "MobGrinder": mobgrinder, "WaterPump": pump},
     "AllProcessing": {"AutoSmelter": smelter, "AutoSawmill": sawmill, "AutoGrinder": grinder, "AlloyMixer": mixer, "PlatePress": press, "AutoCooker": cooker, "AutoLoom": loom, "GearCutter": gearcutter, "CircuitMaker": circuit, "Assembler": assembler},
     "AllStorageSelling": {"Loader": lambda s: crane_box(s, "Loader"), "Unloader": lambda s: crane_box(s, "Unloader"), "Silo": silo, "Packer": packer, "AutoSeller": seller, "ShopStand": shop, "ContractCrate": contract, "Incinerator": incinerator}}
