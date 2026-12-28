@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local CreatureMotion = {}
 
 local function pose(name, t, moving)
+	-- Glow and glass pieces already follow the part they are attached to.
+	if name:match("Glow$") or name:match("Glass$") then return nil end
 	local side = name:match("([LR])%d*$")
 	local sign = side == "R" and -1 or 1
 	local digit = tonumber(name:match("(%d+)$")) or 0
@@ -16,7 +18,7 @@ local function pose(name, t, moving)
 		return CFrame.Angles(swing, 0, 0)
 	elseif name:match("^Arm") then
 		return CFrame.Angles(math.sin(t * (moving and 9 or 1.5) + (side == "L" and math.pi or 0)) * (moving and 0.4 or 0.05), 0, 0)
-	elseif name:match("^Wing") or name:match("^Tip") then
+	elseif name:match("^Wing") or name:match("^Tip") or name:match("^Fin") then
 		return CFrame.Angles(0, 0, sign * math.sin(t * (moving and 12 or 5)) * 0.45)
 	elseif name:match("^Tail") or name:match("^Body%d") or name:match("^Stem") then
 		return CFrame.Angles(0, math.sin(t * 3 - digit * 0.7) * 0.15, 0)
