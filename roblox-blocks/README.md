@@ -85,21 +85,21 @@ print(n, "of 279 objects ready")
 
 `Hinge` is the point a moving part turns around, measured from the object's origin. Check one door first: if the importer moved the model's pivot, set it back before animating.
 
-# Creature set (65 original models)
+# Creature set (123 original models)
 
-20 animals, 36 enemies and 9 bosses. Each is split into jointed parts.
+20 animals, 36 enemies, 9 bosses, 12 summoned helpers and turrets, 10 pets, 8 mounts, 20 event enemies and 8 mini-bosses. Each is split into jointed parts. Mounts get a `RiderSeat`.
 
-- `creatures/models/*.glb`: Animal, Enemy and Boss
+- `creatures/models/*.glb`: Animal, Enemy, Boss, Minion, Pet, Mount, Event and MiniBoss
 - `creatures/AllCreatures.blend`: everything in one editable Blender file
 - `creatures/CreatureAtlas.png`: the one texture shared by every creature
-- `creatures/previews/`: labelled pictures; `Pose.jpg` shows the joints bent
+- `creatures/previews/`: labelled pictures; `Pose.jpg` and `Pose2.jpg` show the joints bent
 - `CreatureData.lua`: names, areas, AI types, sizes and joints
 - `CreatureRig.lua`: puts a creature together with Motor6D joints
 - `CreatureMotion.lua`: basic placeholder movement
 - Rebuild: `python source/build_creatures.py . build`, then `python source/build_creatures.py . render Animal Boss1`
 
 ## Import
-1. Import the three `.glb` files as Stud scale into a Folder named `Creatures` in ReplicatedStorage. Do not merge the meshes.
+1. Import the eight `.glb` files as Stud scale into a Folder named `Creatures` in ReplicatedStorage. Do not merge the meshes.
 2. Add the three `.lua` files as ModuleScripts with the same names in ReplicatedStorage.
 3. Put this in a LocalScript in StarterPlayerScripts to see one:
 
@@ -141,3 +141,60 @@ end
 ```
 
 The CFrame is the point on the ground under the person. Walk them around with `Humanoid:MoveTo()`.
+
+# Items (338 original models)
+
+Tools, weapons, materials, pickups, potions, food, ammo, projectiles, boss trophies and relics, grapples and fishing gear.
+
+- `items/models/*.glb`, `items/AllItems.blend`, `items/ItemAtlas.png`, `items/previews/`
+- `ItemData.lua`: IDs, names, categories and sizes
+- `ItemModel.lua`: turns an item into a Tool or a plain part
+- Rebuild: `python source/build_items.py . build`, then `python source/build_items.py . render Tools:0:30`
+
+Import the `.glb` files as Stud scale into a Folder named `Items` in ReplicatedStorage and add both `.lua` files as ModuleScripts. In a server Script:
+
+```lua
+local ItemModel = require(game.ReplicatedStorage.ItemModel)
+game.Players.PlayerAdded:Connect(function(player)
+	ItemModel.tool("CopperPickaxe").Parent = player:WaitForChild("Backpack")
+end)
+```
+
+`ItemModel.part("Fireball")` returns a loose part for drops and projectiles.
+
+# Wearables (105 original models)
+
+16 armor sets of 3 pieces, 8 wings, 4 boots, 7 jump and glide items, 29 accessories and 9 boss masks, fitted to Roblox's R15 body.
+
+- `wearables/models/*.glb`, `wearables/AllWearables.blend`, `wearables/WearableAtlas.png`, `wearables/previews/` (the body in the pictures is a stand-in)
+- `WearableData.lua`: slots, sets and where each piece goes
+- `Wearables.lua`: puts pieces on and takes them off
+- Rebuild: `python source/build_wear.py . build`, then `python source/build_wear.py . render ArmorMetal`
+
+Import the `.glb` files as Stud scale into a Folder named `WearableModels` in ReplicatedStorage and add both `.lua` files as ModuleScripts. In a server Script, after the character has loaded:
+
+```lua
+local Wearables = require(game.ReplicatedStorage.Wearables)
+Wearables.equipSet(character, "Copper")
+Wearables.equip(character, "GloombatWings")
+```
+
+Run `Wearables.flap(character)` in a LocalScript to move the wings.
+
+# Landmarks (8 blueprints)
+
+Sky island, crypt entrance, sunken temple, abandoned cabin, miner's hideout, underworld ruins, shipwreck and desert tomb. They are built from the block and object sets, so players can mine them.
+
+- `LandmarkData.lua`: the blueprints
+- `Landmarks.lua`: places them
+- `landmarks/*.jpg`: outside view and cut-open view
+- Rebuild: `python source/build_landmarks.py . build`, then `python source/build_landmarks.py . render SkyIsland`
+
+Set up the `Blocks` and `Objects` folders first, then in a server Script:
+
+```lua
+local Landmarks = require(game.ReplicatedStorage.Landmarks)
+Landmarks.build("AbandonedCabin", CFrame.new(0, 0, 0))
+```
+
+If your world has its own block grid, use `Landmarks.eachBlock(name, function(blockName, x, y, z) ... end)` instead.

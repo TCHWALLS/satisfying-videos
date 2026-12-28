@@ -62,6 +62,22 @@ function CreatureRig.new(name, cframe)
 		motor.Parent = part
 	end
 
+	-- Mounts get a Seat where the rider sits.
+	if data.seat then
+		local seat = Instance.new("Seat")
+		seat.Name = "RiderSeat"
+		seat.Size = Vector3.new(1.4, 0.2, 1.4)
+		seat.Transparency = 1
+		seat.CanCollide = false
+		seat.Massless = true
+		seat.CFrame = cframe * CFrame.new(data.seat * scale)
+		seat.Parent = model
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = parts[rootName]
+		weld.Part1 = seat
+		weld.Parent = seat
+	end
+
 	local controller = Instance.new("AnimationController")
 	controller.Parent = model
 	Instance.new("Animator").Parent = controller
