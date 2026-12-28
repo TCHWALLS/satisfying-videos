@@ -85,21 +85,21 @@ print(n, "of 279 objects ready")
 
 `Hinge` is the point a moving part turns around, measured from the object's origin. Check one door first: if the importer moved the model's pivot, set it back before animating.
 
-# Creature set (80 original models)
+# Creature set (65 original models)
 
-15 townsfolk, 20 animals, 36 enemies and 9 bosses. Each is split into jointed parts.
+20 animals, 36 enemies and 9 bosses. Each is split into jointed parts.
 
-- `creatures/models/*.glb`: NPC, Animal, Enemy and Boss
+- `creatures/models/*.glb`: Animal, Enemy and Boss
 - `creatures/AllCreatures.blend`: everything in one editable Blender file
 - `creatures/CreatureAtlas.png`: the one texture shared by every creature
 - `creatures/previews/`: labelled pictures; `Pose.jpg` shows the joints bent
 - `CreatureData.lua`: names, areas, AI types, sizes and joints
 - `CreatureRig.lua`: puts a creature together with Motor6D joints
 - `CreatureMotion.lua`: basic placeholder movement
-- Rebuild: `python source/build_creatures.py . build`, then `python source/build_creatures.py . render NPC Boss1`
+- Rebuild: `python source/build_creatures.py . build`, then `python source/build_creatures.py . render Animal Boss1`
 
 ## Import
-1. Import the four `.glb` files as Stud scale into a Folder named `Creatures` in ReplicatedStorage. Do not merge the meshes.
+1. Import the three `.glb` files as Stud scale into a Folder named `Creatures` in ReplicatedStorage. Do not merge the meshes.
 2. Add the three `.lua` files as ModuleScripts with the same names in ReplicatedStorage.
 3. Put this in a LocalScript in StarterPlayerScripts to see one:
 
@@ -114,3 +114,30 @@ Motion.play(fox)
 ```
 
 The CFrame is the point on the ground under the creature. For the real game, build creatures on the server and run `Motion.play` on each client. The root part is anchored, so move it with `model:PivotTo()`, or unanchor it once you add your own movement.
+
+# Townsfolk (15 outfits for Roblox's own R15 character)
+
+The body is Roblox's, so only hair, clothes and props are modelled. Body colours are set by the script.
+
+- `townsfolk/Townsfolk.glb`, `Townsfolk.blend`, `TownsfolkAtlas.png`: the outfits
+- `townsfolk/preview.jpg`: the outfits on a stand-in body made for the picture. It is not the exact Roblox body.
+- `TownsfolkData.lua`: names, body colours and where each piece goes
+- `Townsfolk.lua`: dresses the rig and plays Roblox's idle and walk animations
+- Rebuild: `python source/build_townsfolk.py . build`
+
+## Import
+1. In Studio, open Rig Builder, insert the **R15** body you want, rename it `TownsfolkRig` and move it to ReplicatedStorage.
+2. Import `Townsfolk.glb` as Stud scale into a Folder named `TownsfolkOutfits` in ReplicatedStorage. Do not merge the meshes.
+3. Add `Townsfolk.lua` and `TownsfolkData.lua` as ModuleScripts with the same names in ReplicatedStorage.
+4. Put this in a Script in ServerScriptService to see all 15 in a row:
+
+```lua
+local RS = game:GetService("ReplicatedStorage")
+local Townsfolk = require(RS:WaitForChild("Townsfolk"))
+local Data = require(RS:WaitForChild("TownsfolkData"))
+for id, person in Data.ById do
+	Townsfolk.new(person.name, CFrame.new(id * 7 - 56, 0, -20))
+end
+```
+
+The CFrame is the point on the ground under the person. Walk them around with `Humanoid:MoveTo()`.

@@ -1,9 +1,9 @@
-"""python build_creatures.py <roblox-blocks dir> build | render <sheet>...   sheets: NPC Animal Enemy1 Enemy2 Boss1 Boss2 Pose"""
+"""python build_creatures.py <roblox-blocks dir> build | render <sheet>...   sheets: Animal Enemy1 Enemy2 Boss1 Boss2 Pose"""
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rig import *; import cr_town,cr_foes
 OUT=os.path.abspath(sys.argv[1]); mode=sys.argv[2]; D_=OUT+'/creatures'; os.makedirs(D_+'/models',exist_ok=True); os.makedirs(D_+'/previews',exist_ok=True)
-CN={c:sum(v[0]==c for v in CREG.values()) for c in('NPC','Animal','Enemy','Boss')}; assert CN=={'NPC':15,'Animal':20,'Enemy':36,'Boss':9},CN
+CN={c:sum(v[0]==c for v in CREG.values()) for c in('Animal','Enemy','Boss')}; assert CN=={'Animal':20,'Enemy':36,'Boss':9},CN
 AT=D_+'/CreatureAtlas.png'
 if mode=='build': atlas(AT)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; mats={}
@@ -13,10 +13,10 @@ for n in('Creature','Glow','Glass'):
     if n=='Glass': b.inputs['Alpha'].default_value=.5
 kind=lambda p:'Glow' if p.endswith('Glow') else 'Glass' if p.endswith('Glass') else 'Creature'
 E_=[n for n,v in CREG.items() if v[0]=='Enemy']; B_=[n for n,v in CREG.items() if v[0]=='Boss']
-SH={'NPC':[n for n,v in CREG.items() if v[0]=='NPC'],'Animal':[n for n,v in CREG.items() if v[0]=='Animal'],'Enemy1':E_[:18],'Enemy2':E_[18:],'Boss1':B_[:5],'Boss2':B_[5:],'Pose':['Wren','Brakka','Fox','Songbird','Crab','Lostwalker','Gloombat','Drillbeetle','Mudbrute','GlassScorpion','LanternMole','Skysunder']}
+SH={'Animal':[n for n,v in CREG.items() if v[0]=='Animal'],'Enemy1':E_[:18],'Enemy2':E_[18:],'Boss1':B_[:5],'Boss2':B_[5:],'Pose':['Puddlekin','MirrorKnight','Fox','Songbird','Crab','Lostwalker','Gloombat','Drillbeetle','Mudbrute','GlassScorpion','LanternMole','Skysunder']}
 want=list(CREG) if mode=='build' else list(dict.fromkeys(n for s in sys.argv[3:] for n in SH[s]))
 info={}; cols={}
-for id_,(name,(cat,area,ai,disp,fn)) in enumerate(CREG.items(),1):
+for id_,(name,(cat,area,ai,disp,fn)) in enumerate(CREG.items(),16):   # 1-15 are the townsfolk (build_townsfolk.py)
     if name not in want: continue
     o=Cr(name); fn(o); root=bpy.data.objects.new(name,None); col=cols.get(cat)
     if not col: col=cols[cat]=bpy.data.collections.new(cat); sc.collection.children.link(col)
@@ -62,7 +62,7 @@ else:
     sun=bpy.data.objects.new('sun',bpy.data.lights.new('sun','SUN')); sun.data.energy=2.6; sun.rotation_euler=(.75,-.3,.3); sc.collection.objects.link(sun)
     cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); cam.data.type='ORTHO'; cam.data.clip_end=2000; sc.collection.objects.link(cam); sc.camera=cam; cam.rotation_euler=(math.radians(72),0,0); R3=cam.rotation_euler.to_matrix(); up=R3@V((0,1,0)); fw=R3@V((0,0,1))
     for sh in sys.argv[3:]:
-        L=SH[sh]; nc={'Boss1':3,'Boss2':2,'Pose':4,'NPC':5}.get(sh,6); cell=10.; rows=math.ceil(len(L)/nc)
+        L=SH[sh]; nc={'Boss1':3,'Boss2':2,'Pose':4}.get(sh,6); cell=10.; rows=math.ceil(len(L)/nc)
         for n,d in info.items():
             for k in d['ob'].values(): k.hide_render=n not in L
         for i,n in enumerate(L):
