@@ -23,6 +23,7 @@ class Cr(Ob):
         n=len(pts); e=V(e); a=[V(p)-e/2 for p in pts]; b=[p+e for p in a]; return s.raw(m,a+b,[tuple(range(n))[::-1],tuple(range(n,2*n))]+[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)])
     def limb(s,m,n,parent,ps,w,w2=None,k=6): s.j(n,ps[0],parent); return s.path(m,ps,w,w2,k)
 def eyes(o,x,y,z,r=.12,m='ink',spark=True):
+    if hasattr(o,'E') and o.name not in('MoonMother','CorsairFlagship'): o.E.append((o.cur,m,x,y,z,r,spark)); return
     for s in(-1,1):
         if m.startswith('eye'): o.glow(m,'el',(s*x,y,z),r,r*.5,r*1.15,1)
         else:

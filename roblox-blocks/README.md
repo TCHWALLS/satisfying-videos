@@ -198,3 +198,13 @@ Landmarks.build("AbandonedCabin", CFrame.new(0, 0, 0))
 ```
 
 If your world has its own block grid, use `Landmarks.eachBlock(name, function(blockName, x, y, z) ... end)` instead.
+
+## Boss attacks
+
+`boss-attacks/` is a browser viewer that plays 27 attacks, three for each of the nine bosses, with the real models, joints and projectiles.
+
+- `attacks.js`: each attack as a timeline (wind-up, ground warning, hit, recovery) and the safe path a player can take
+- `engine.js`: arena, particles, camera and a check that lists anything that touches the player
+- `models.json`: made by `python source/export_attacks.py .`
+- Run it: `python -m http.server` inside `boss-attacks/`, then open the page
+- These are previews of the motion. The attacks are not Roblox scripts yet; the timings and part names are ready to port.

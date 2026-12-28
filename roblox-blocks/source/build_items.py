@@ -1,9 +1,10 @@
 """python build_items.py <roblox-blocks dir> build | render <Category[:from:to]>..."""
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from it import *; import items_a,items_b
+from it import *; import items_a,items_b,vox
+class VIt(vox.Vox,It): pass
 OUT=os.path.abspath(sys.argv[1]); mode=sys.argv[2]; D_=OUT+'/items'; os.makedirs(D_+'/models',exist_ok=True); os.makedirs(D_+'/previews',exist_ok=True); AT=D_+'/ItemAtlas.png'
-if mode=='build': atlas(AT)
+if mode=='build': vox.atlas(AT)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; mats={}
 for n in('Item','Glow'):
     m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; b=next(x for x in nt.nodes if x.type=='BSDF_PRINCIPLED'); t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(AT,check_existing=True); t.interpolation='Closest'; nt.links.new(t.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.8; mats[n]=m
@@ -14,7 +15,7 @@ if mode=='render':
 want=list(ITEMS) if mode=='build' else [n for L in SH.values() for n in L]; info={}; cols={}
 for id_,(name,(cat,use,disp,fn)) in enumerate(ITEMS.items(),1):
     if name not in want: continue
-    o=It(name); fn(o); root=bpy.data.objects.new(name,None); col=cols.get(cat)
+    o=VIt(name); o.hmin=.085 if cat=='Materials' else .06; o.cells=30 if name.endswith(('Trophy','Relic')) else 22; fn(o); root=bpy.data.objects.new(name,None); col=cols.get(cat)
     if not col: col=cols[cat]=bpy.data.collections.new(cat); sc.collection.children.link(col)
     col.objects.link(root); lo=V((9e9,)*3); hi=-lo; tr=0; P=[]
     for pn,me,pos in o.done():

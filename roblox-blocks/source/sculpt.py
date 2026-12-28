@@ -1,5 +1,6 @@
 """Hand-placed cubes. Whole-number grid: x = character's left, front = -y, z up. Ranges are (low, high) with high excluded. x = 0 is the centre line."""
 import vox
+from math import floor
 class Sc:
     def __init__(s,name,h=.2): s.name=name; s.h=h; s.G={}; s.piv={}; s.par={}
     def j(s,n,piv,parent=None): s.G.setdefault(n,{}); s.piv[n]=tuple(a*s.h for a in piv); s.par[n]=parent; s.cur=n; return s
@@ -36,7 +37,7 @@ class Sc:
                 t=i/max(1,k); c=[a+(b-a)*t for a,b in zip(p,q)]; e=max(1,round(w+(w2-w)*min(1,(n+i)/max(1,T))))
                 for a in range(e):
                     for b_ in range(e):
-                        for d in range(e): u=(round(c[0]-(e-1)/2+a),round(c[1]-(e-1)/2+b_),round(c[2]-(e-1)/2+d)); C.add(u); sym and C.add((-1-u[0],u[1],u[2]))
+                        for d in range(e): u=tuple(floor(q-(e-1)/2+w_+.5) for q,w_ in zip(c,(a,b_,d))); C.add(u); sym and C.add((-1-u[0],u[1],u[2]))
             n+=k
         return s.put(m,C)
     def art(s,rows,pal,x,z,y,sym=True):

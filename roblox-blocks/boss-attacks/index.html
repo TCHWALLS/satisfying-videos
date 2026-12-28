@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boss attack arena</title>
+<meta name="claude:search" content="A 3D viewer for nine voxel game bosses and their attacks. Pick a boss, then watch each of its three attacks play in a small block arena with ground warnings, projectiles and a player dodging. Drag to look around, slow it down or pause. Similar to a boss move list or animation previewer.">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2a1d1a;--paper:#fff8ea;--hot:#e5412b;--sky:#59506e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:600 16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;transition:background .3s}
+#view{position:relative;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+header{position:absolute;left:0;top:0;padding:18px 20px;max-width:min(560px,100%);color:#fff;pointer-events:none;text-shadow:0 2px 0 #0006,0 0 14px #0005}
+h1{font:600 clamp(30px,5.4vw,50px)/1 "Pixelify Sans",Nunito,sans-serif;margin:0 0 6px}
+header p{margin:0}
+#tip{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;padding:9px 14px;text-align:center;pointer-events:none}
+#load{position:absolute;inset:0;display:grid;place-content:center;color:#fff;font-size:19px;text-align:center}
+nav{background:var(--paper);padding:12px 16px max(12px,env(safe-area-inset-bottom));display:grid;gap:10px}
+button{font:inherit;color:inherit;border:0;min-height:44px;cursor:pointer;background:#ecdfc4;padding:8px 14px}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#moves button{position:relative;overflow:hidden;font-weight:800;min-height:52px;box-shadow:inset 0 -4px 0 #0002}
+#moves button[aria-pressed=true]{background:#f0a090}
+#moves i{position:absolute;inset:0 auto 0 0;width:0;background:var(--hot)}
+#moves b{position:relative;font-weight:800}
+#moves button[aria-pressed=true] b{color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center}
+#bosses{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:thin}
+#bosses button{flex:none;white-space:nowrap}
+#bosses button[aria-pressed=true]{background:var(--ink);color:#fff}
+#tools{display:flex;gap:6px}
+#tools button[aria-pressed=true]{background:#ffc93c}
+@media(min-width:641px){header{left:auto;right:0;text-align:right;max-width:46%}}
+@media(max-width:640px){.row{flex-direction:column;align-items:stretch}#tools button{flex:1}#moves button{padding:6px;line-height:1.15}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+</head><body>
+<main id="view"><canvas id="c" aria-label="3D arena"></canvas>
+<header><h1 id="name">Boss attack arena</h1><p id="about">Drag to look around.</p></header>
+<div id="load">Loading the bosses…</div><div id="tip" hidden></div></main>
+<nav aria-label="Bosses and attacks"><div id="moves"></div>
+<div class="row"><div id="bosses"></div><div id="tools"><button id="auto" aria-pressed="true">Play all</button><button id="slow" aria-pressed="false">Slow</button><button id="pause" aria-pressed="false">Pause</button></div></div></nav>
+<script type="module">
+import {Stage} from './engine.js'; import {BOSSES} from './attacks.js';
+const $=i=>document.getElementById(i), load=$('load'); let S,bi=0,ai=0,yaw=0,pitch=0,zoom=1,auto=true,slow=false,paused=false,rest=0;
+const film=location.hash==='#film';
+try{
+  const r=await fetch('./models.json'),R=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await R.read();if(done)break;parts.push(value);n+=value.length;load.textContent=`Loading the bosses… ${(n/1048576).toFixed(1)} MB`}
+  S=new Stage($('c'),JSON.parse(await new Blob(parts).text()));
+}catch(e){load.textContent='The 3D view could not start in this browser. '+e.message;throw e}
+load.remove();
+const press=(b,v)=>b.setAttribute('aria-pressed',v);
+$('bosses').innerHTML=BOSSES.map((b,i)=>`<button id="b${i}">${b.name}</button>`).join('');
+function boss(i,a=0){bi=i;const b=BOSSES[i];S.setBoss(b);document.body.style.setProperty('--sky',b.sky);$('name').textContent=b.name;$('about').textContent=b.about;
+  [...$('bosses').children].forEach((q,k)=>press(q,k===i));const q=$('b'+i),s=$('bosses');s.scrollTo({left:q.offsetLeft-s.offsetLeft-60,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  $('moves').innerHTML=b.attacks.map((m,k)=>`<button id="m${k}"><i></i><b>${m.name}</b></button>`).join('');[...$('moves').children].forEach((q,k)=>q.onclick=()=>{hold();attack(k)});attack(a)}
+function attack(k){ai=k;rest=0;const m=BOSSES[bi].attacks[k];S.play(m);$('tip').hidden=false;$('tip').textContent=m.tip;[...$('moves').children].forEach((q,j)=>{press(q,j===k);q.firstChild.style.width=0})}
+function hold(){auto=false;press($('auto'),false)}
+[...$('bosses').children].forEach((q,k)=>q.onclick=()=>{hold();boss(k)});
+$('auto').onclick=()=>{auto=!auto;press($('auto'),auto)};$('slow').onclick=()=>{slow=!slow;press($('slow'),slow)};$('pause').onclick=()=>{paused=!paused;press($('pause'),paused);$('pause').textContent=paused?'Play':'Pause'};
+const pts=new Map();let gap=0;const v=$('view');
+v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};v.onpointerup=v.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
+v.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;pts.set(e.pointerId,e);if(pts.size===1){yaw+=(e.clientX-o.clientX)*.007;pitch=Math.max(-.34,Math.min(1,pitch+(e.clientY-o.clientY)*.005))}else{const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap)zoom=Math.max(.45,Math.min(1.8,zoom*gap/d));gap=d}};
+v.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.45,Math.min(1.8,zoom*(1+e.deltaY*.001)))},{passive:false});
+const fit=()=>S.size(v.clientWidth,v.clientHeight,Math.min(2,devicePixelRatio));const ro=new ResizeObserver(fit);ro.observe(v);fit();
+window.arena={S,BOSSES,boss,attack,frame(dt){S.step(dt);S.view(yaw,pitch,zoom);S.draw()}};
+if(!film){boss(0);let last=performance.now();requestAnimationFrame(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000)*(slow?.35:1);last=now;const m=BOSSES[bi].attacks[ai];
+  if(!paused){if(S.t<m.len)S.step(dt);else if((rest+=dt)>.35){if(auto){ai<2?attack(ai+1):boss((bi+1)%BOSSES.length)}else attack(ai)}}
+  const bar=$('m'+ai).firstChild;bar.style.width=Math.min(100,S.t/m.len*100)+'%';S.view(yaw,pitch,zoom);S.draw()})}
+</script></body></html>

@@ -64,7 +64,7 @@ def _(o):
     for n,s in(('L',1),('R',-1)):
         m=lambda a,b:(a,b) if s>0 else (-b,-a); o.j('Leg'+n,(s*2,0,8),'Torso').b('bone',m(1,3),(-1,1),(2,8)); o.b('bone',m(1,4),(-2,1),(4,6)); o.b('leather',m(1,4),(-3,2),(0,3)); o.b('ink',m(1,4),(-3,2),(0,1)); o.j('Arm'+n,(s*6,0,16),'Torso').b('bone',m(5,7),(-1,1),(9,17)); o.b('bone',m(4,7),(-2,2),(15,17)); o.b('bone',m(5,8),(-2,1),(7,10))
     o.at('ArmR'); o.b('Oak',(-7,-6),(-12,4),(8,9)); o.line('Iron',[(-7,-11,2),(-7,-13,5),(-7,-13,11),(-7,-11,14)],1); o.line('steel',[(-7,-10,3),(-7,-12,6),(-7,-12,10),(-7,-10,13)],1); o.b('dark',(-8,-5),(-13,-10),(7,10))
-vox.CALM.update(fWhite=.25,snow=.35,Ice=.6,fDark=.5,fOrange=.5,water=.5,bone=.35,ink=0,chit=.4,cPurple=.5,petW=0)
+
 IT=[('CopperPickaxe',.125),('GloomsteelBroadsword',.125),('CinderiteAxe',.125),('VerdaniumHammer',.125),('PumpkinFlail',.125),('HeartwoodX',.125)]
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; vox.HUE.update(fOrange='f07a26',fDark='3c3650',fGrey='8f93ad',fWhite='f6f3ee',snow='cfe4f7',Ice='74c4f5',water='3d9bff',chit='5d4590',bone='efe4c6'); vox.atlas(S+'va.png')
 def mat(n,glow=0):

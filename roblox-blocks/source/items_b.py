@@ -144,19 +144,16 @@ def _(o): o.ball('ink',(0,0,0),.6); o.glow('eyeP','ring',(0,-.1,0),.65,.08,(90,0
 def _(o): [o.glow('eyeR' if i==0 else 'eyeP','leaf',(0,0,0),(S_(a)*(2 if i%2==0 else 1),-C_(a)*(2 if i%2==0 else 1),0),.5,.12) for i,a in enumerate(ang(8))]; o.ring('Gold',(0,0,0),1.2,.08,n=20)
 # ------------------------------------------------ boss items
 import cr_foes
+import vox
+class RecCr(vox.Rec,Cr): pass
 def graft(o,fn,parts,size,at,gold=None,axis='max',mid=False):
     """copy a boss model (or some of its parts) into this item, scaled to fit"""
-    c=Cr(o.name)
-    if gold: r0=c.raw; c.raw=lambda m,*a,**k:r0(gold,*a,**k)
-    fn(c); P=[p for p in c.parts if (parts is None or p in parts or p.removesuffix('Glow') in parts) and len(c.parts[p].verts)]; vs=[v.co.copy() for p in P for v in c.parts[p].verts]; lo=V([min(v[i] for v in vs) for i in range(3)]); hi=V([max(v[i] for v in vs) for i in range(3)]); d=hi-lo; k=size/(max(d) if axis=='max' else d[axis]); cen=V(((lo.x+hi.x)/2,(lo.y+hi.y)/2,(lo.z+hi.z)/2 if mid else lo.z)); cur=o.cur
+    c=RecCr(o.name); c.gold=gold; fn(c); P=[p for p in c.prims if parts is None or p in parts or p.removesuffix('Glow') in parts]; vs=[v for p in P for _,Q,_ in c.prims[p] for v in Q]; lo=V([min(v[i] for v in vs) for i in range(3)]); hi=V([max(v[i] for v in vs) for i in range(3)]); d=hi-lo; k=size/(max(d) if axis=='max' else d[axis]); cen=V(((lo.x+hi.x)/2,(lo.y+hi.y)/2,(lo.z+hi.z)/2 if mid else lo.z)); cur=o.cur; S=o.__dict__.setdefault('seq',{}); D=o.__dict__.setdefault('prims',{})
     for p in P:
         g=p.endswith('Glow') and not gold; tgt=cur+'Glow' if g else cur
         if g: o.part(tgt,o.piv[cur]); o.par[tgt]=cur; o.gm.setdefault(tgt,c.gm[p])
-        s=c.parts[p]; b=o.parts[tgt]; u0=s.loops.layers.uv.active; u1=b.loops.layers.uv.active; m={v:b.verts.new((v.co-cen)*k+V(at)) for v in s.verts}
-        for f in s.faces:
-            n=b.faces.new([m[v] for v in f.verts])
-            for l0,l1 in zip(f.loops,n.loops): l1[u1].uv=l0[u0].uv
-    o.cur=cur; [b.free() for b in c.parts.values()]
+        for (m,Q,T),q in zip(c.prims[p],c.seq[p]): D.setdefault(tgt,[]).append((m,[(v-cen)*k+V(at) for v in Q],T)); S.setdefault(tgt,[]).append(10000+q)
+    o.cur=cur
 BOSS={'LanternMole':['Head','Lantern'],'Wreckback':None,'Rotwright':['Head'],'Bellkeeper':['Bell'],'Slagfather':['Head','Jaw'],'Skysunder':['Head'],'GlassChoir':['MaskMid'],'DrownedIdol':['Head'],'HollowCartographer':['Head','Needle']}
 BN={'LanternMole':'Lantern Mole','Wreckback':'Wreckback','Rotwright':'Rotwright','Bellkeeper':'Bellkeeper','Slagfather':'Slagfather','Skysunder':'Skysunder','GlassChoir':'Glass Choir','DrownedIdol':'Drowned Idol','HollowCartographer':'Hollow Cartographer'}
 def bossitems(b,parts):

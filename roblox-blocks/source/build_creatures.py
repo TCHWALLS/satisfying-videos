@@ -1,11 +1,13 @@
 """python build_creatures.py <roblox-blocks dir> build | render <sheet>...   sheets: Animal Enemy1 Enemy2 Boss1 Boss2 Pose"""
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from rig import *; import cr_town,cr_foes,cr_more
+from rig import *; import cr_town,cr_foes,cr_more,vox
+from vox_creatures import SC
+class VCr(vox.Creature,Cr): pass
 OUT=os.path.abspath(sys.argv[1]); mode=sys.argv[2]; D_=OUT+'/creatures'; os.makedirs(D_+'/models',exist_ok=True); os.makedirs(D_+'/previews',exist_ok=True)
 CN={c:sum(v[0]==c for v in CREG.values()) for c in('Animal','Enemy','Boss','Minion','Pet','Mount','Event','MiniBoss')}; assert CN=={'Animal':20,'Enemy':36,'Boss':9,'Minion':12,'Pet':10,'Mount':8,'Event':20,'MiniBoss':8},CN
 AT=D_+'/CreatureAtlas.png'
-if mode=='build': atlas(AT)
+if mode=='build': vox.atlas(AT)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; mats={}
 for n in('Creature','Glow','Glass'):
     m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; b=next(x for x in nt.nodes if x.type=='BSDF_PRINCIPLED'); t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(AT,check_existing=True); t.interpolation='Closest'; nt.links.new(t.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.8; mats[n]=m
@@ -13,12 +15,14 @@ for n in('Creature','Glow','Glass'):
     if n=='Glass': b.inputs['Alpha'].default_value=.5
 kind=lambda p:'Glow' if p.endswith('Glow') else 'Glass' if p.endswith('Glass') else 'Creature'
 E_=[n for n,v in CREG.items() if v[0]=='Enemy']; B_=[n for n,v in CREG.items() if v[0]=='Boss']
-SH={'Animal':[n for n,v in CREG.items() if v[0]=='Animal'],'Enemy1':E_[:18],'Enemy2':E_[18:],'Boss1':B_[:5],'Boss2':B_[5:],**{c:[n for n,v in CREG.items() if v[0]==c] for c in('Minion','Pet','Mount','Event','MiniBoss')},'Pose2':['TinkerScout','Thunderhoof','GlideGecko','WindupHound','CorsairCaptain','CannonCrab','TinkerKing','MoonMother','BroodQueen','FrostMatriarch','SunkenColossus','Stormray'],'Pose':['Puddlekin','MirrorKnight','Fox','Songbird','Crab','Lostwalker','Gloombat','Drillbeetle','Mudbrute','GlassScorpion','LanternMole','Skysunder']}
+SH={'Animal':[n for n,v in CREG.items() if v[0]=='Animal'],'Enemy1':E_[:18],'Enemy2':E_[18:],'Boss1':B_[:5],'Boss2':B_[5:],**{c:[n for n,v in CREG.items() if v[0]==c] for c in('Minion','Pet','Mount','Event','MiniBoss')},'Pose2':['TinkerScout','Thunderhoof','GlideGecko','WindupHound','CorsairCaptain','CannonCrab','TinkerKing','MoonMother','BroodQueen','FrostMatriarch','SunkenColossus','Stormray'],'Sculpt':list(SC),'Pose':['Puddlekin','MirrorKnight','Fox','Songbird','Crab','Lostwalker','Gloombat','Drillbeetle','Mudbrute','GlassScorpion','LanternMole','Skysunder']}
 want=list(CREG) if mode=='build' else list(dict.fromkeys(n for s in sys.argv[3:] for n in SH[s]))
 info={}; cols={}
 for id_,(name,(cat,area,ai,disp,fn)) in enumerate(CREG.items(),16):   # 1-15 are the townsfolk (build_townsfolk.py)
     if name not in want: continue
-    o=Cr(name); fn(o); root=bpy.data.objects.new(name,None); col=cols.get(cat)
+    o=VCr(name); o.big=1. if cat in('Boss','MiniBoss') else 1.2 if cat in('Mount','Enemy','Event') else 1.3; o.angry=cat in('Enemy','Boss','Event','MiniBoss'); fn(o)
+    if name in SC: o=vox.sculpted(SC[name],name,vox.span(o))
+    root=bpy.data.objects.new(name,None); col=cols.get(cat)
     if not col: col=cols[cat]=bpy.data.collections.new(cat); sc.collection.children.link(col)
     col.objects.link(root); lo=V((9e9,)*3); hi=-lo; tr=0; J=[]; ob={}
     for pn,me,pos in o.done():
