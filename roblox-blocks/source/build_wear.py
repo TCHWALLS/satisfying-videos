@@ -1,20 +1,18 @@
 """python build_wear.py <roblox-blocks dir> build | render <sheet>...   sheets: ArmorMetal ArmorClass Movement Accessories BossMasks"""
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from wear import *
+from wear import *; import vox
+class VWr(vox.Vox,Wr): hmin=hmax=.125
 OUT=os.path.abspath(sys.argv[1]); mode=sys.argv[2]; D_=OUT+'/wearables'; os.makedirs(D_+'/models',exist_ok=True); os.makedirs(D_+'/previews',exist_ok=True); AT=D_+'/WearableAtlas.png'
 rgb=lambda m:[int(MATS[m][0][i:i+2],16) for i in(0,2,4)]
-if mode=='build':
-    A=np.zeros((G*8,G*8,3),'uint8')
-    for i,n in enumerate(NAMES): y,x=divmod(i,G); A[y*8:y*8+8,x*8:x*8+8]=rgb(n)
-    Image.fromarray(A).resize((384,384),Image.NEAREST).save(AT,optimize=True)
+if mode=='build': vox.atlas(AT)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; mats={}
 def mat(n): m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; b=next(x for x in nt.nodes if x.type=='BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value=.5; return m,nt,b
 for n in('Wear','WearGlow'):
     m,nt,b=mat(n); t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(AT,check_existing=True); t.interpolation='Closest'; nt.links.new(t.outputs[0],b.inputs['Base Color']); mats[n]=m
     if n!='Wear': nt.links.new(t.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=.3
 def model(name,col):
-    cat,slot,disp,fn=WEAR[name]; o=Wr(name); fn(o); root=bpy.data.objects.new(name,None); col.objects.link(root); P=[]; tr=0
+    cat,slot,disp,fn=WEAR[name]; o=VWr(name); fn(o); root=bpy.data.objects.new(name,None); col.objects.link(root); P=[]; tr=0
     for pn,me,pos in o.done():
         k=bpy.data.objects.new(f'{name}_{pn}',me); me.materials.append(mats['WearGlow' if pn.endswith('Glow') else 'Wear']); k.parent=root; k.location=pos; col.objects.link(k); tr+=len(me.polygons)
         a,b=[V([f(v.co[i] for v in me.vertices) for i in range(3)]) for f in(min,max)]; body=pn.removesuffix('Glow'); tag=body.partition('_')[2]; body=body.partition('_')[0]; bc=V(BODY[body][0]); bc=V((-bc.x,-bc.y,bc.z)); P.append((pn,body,tag,pos+(a+b)/2-bc,b-a,o.gm.get(pn),pos-bc))

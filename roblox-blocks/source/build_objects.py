@@ -1,11 +1,12 @@
 """python build_objects.py <roblox-blocks dir> build | render <Category>..."""
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from kit import *; import obj_home,obj_world
+from kit import *; import obj_home,obj_world,vox
+class VO(vox.Vox,Ob): cells=32; hmin=.1; hmax=.5
 OUT=os.path.abspath(sys.argv[1]); mode=sys.argv[2]; os.makedirs(OUT+'/objects/models',exist_ok=True); os.makedirs(OUT+'/objects/previews',exist_ok=True)
 assert len(REG)==279,len(REG)
 AT=OUT+'/objects/ObjectAtlas.png'; TILE=OUT+'/textures/tile/StoneBrick.png'
-if mode=='build': atlas(AT)
+if mode=='build': vox.atlas(AT)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; mats={}
 def material(n,img):
     m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; b=next(x for x in nt.nodes if x.type=='BSDF_PRINCIPLED'); t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(img,check_existing=True); t.interpolation='Closest'; nt.links.new(t.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.8
@@ -18,7 +19,7 @@ cats=[]; [cats.append(v[0]) for v in REG.values() if v[0] not in cats]; want=cat
 info={}; cols={}
 for id_,(name,(cat,anchor,light,fn,kw)) in enumerate(REG.items(),1):
     if cat not in want: continue
-    o=Ob(name); fn(o); root=bpy.data.objects.new(name,None); root.empty_display_size=.5; col=cols.get(cat)
+    o=(Ob if kw.get('tile') else VO)(name); fn(o); root=bpy.data.objects.new(name,None); root.empty_display_size=.5; col=cols.get(cat)
     if not col: col=cols[cat]=bpy.data.collections.new(cat); sc.collection.children.link(col)
     col.objects.link(root); lo=V((9e9,)*3); hi=-lo; tr=0; mv=[]
     for pn,me,pos in o.done():

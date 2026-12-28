@@ -1,13 +1,11 @@
 """python build_townsfolk.py <roblox-blocks dir> build | render <first> <last> <out.jpg>"""
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from townsfolk import *
+from townsfolk import *; import vox
+class VGear(vox.Vox,Gear): hmin=hmax=.125
 OUT=os.path.abspath(sys.argv[1]); mode=sys.argv[2]; D_=OUT+'/townsfolk'; os.makedirs(D_,exist_ok=True); AT=D_+'/TownsfolkAtlas.png'; assert len(FOLK)==15
 rgb=lambda m:[int(MATS[m][0][i:i+2],16) for i in(0,2,4)]
-if mode=='build':
-    A=np.zeros((G*8,G*8,3),'uint8')
-    for i,n in enumerate(NAMES): y,x=divmod(i,G); A[y*8:y*8+8,x*8:x*8+8]=rgb(n)
-    Image.fromarray(A).resize((384,384),Image.NEAREST).save(AT,optimize=True)
+if mode=='build': vox.atlas(AT)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 def mat(n):
     m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; b=next(x for x in nt.nodes if x.type=='BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value=.55; return m,nt,b
@@ -19,7 +17,7 @@ def new(n,me,m,root,pos=(0,0,0)): k=bpy.data.objects.new(n,me); me.materials.app
 L=list(FOLK) if mode=='build' else list(FOLK)[int(sys.argv[3]):int(sys.argv[4])]; info={}
 for id_,(name,(disp,col,fn)) in enumerate(FOLK.items(),1):
     if name not in L: continue
-    o=Gear(name); fn(o); root=bpy.data.objects.new(name,None); sc.collection.objects.link(root); P=[]; tr=0
+    o=VGear(name); fn(o); root=bpy.data.objects.new(name,None); sc.collection.objects.link(root); P=[]; tr=0
     for pn,me,pos in o.done():
         new(f'{name}_{pn}',me,mats['OutfitGlow' if pn.endswith('Glow') else 'Outfit'],root,pos); tr+=len(me.polygons)
         a,b=[V([f(v.co[i] for v in me.vertices) for i in range(3)]) for f in(min,max)]; P.append((pn,(a+b)/2,b-a,o.gm.get(pn)))
