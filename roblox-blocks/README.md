@@ -4,7 +4,7 @@ Original designs for a dig/craft/fight sandbox game. Every block fills a 4-stud 
 
 - `models/*.glb`: block meshes, one file per family, textures embedded
 - `AllBlocks.blend`: everything in one editable Blender file
-- `textures/tile/`: flat tileable 256px textures; `_top` files are for grass, logs and the conveyor
+- `textures/tile/`: flat tileable pixel textures (16 x 16, enlarged to 256px); `_top` files are for grass, logs and the conveyor
 - `textures/atlas/`: the textures the meshes use
 - `BlockData.lua`: ModuleScript with IDs, hardness, pickaxe power, drops and flags
 - `source/`: generator. `pip install bpy pillow numpy`, then `python source/build.py .`
@@ -32,7 +32,7 @@ print(n, "of 200 blocks ready")
 ```
 
 ## Performance
-Use the meshes for held items, drops, icons and nearby or player-placed blocks. For mass terrain, use merged Parts with the `textures/tile` images. Gravel is the heaviest mesh at 1,772 triangles.
+Use the meshes for held items, drops, icons and nearby or player-placed blocks. For mass terrain, use merged Parts with the `textures/tile` images. Blocks average 190 triangles; the heaviest is 732.
 
 # Object set (279 original objects)
 
