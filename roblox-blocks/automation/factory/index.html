@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Island factory</title>
+<meta name="claude:search" content="A running 3D voxel factory on a floating grass island, for a block-building game. Drills, saws, furnaces, belts, lifts and pipes sit on a 4-stud block grid and pass goods to each other. Drag to look around, tap a machine to read what it does, show the block grid, or change the metal tier. Similar to a small automation or factory game scene.">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2a1d1a;--paper:#fff8ea;--hot:#d8432a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#8fd0f5;color:var(--ink);font:600 16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto}
+main{position:relative;touch-action:none;cursor:grab}
+main:active{cursor:grabbing}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+header{position:absolute;left:0;top:0;padding:16px 20px;max-width:min(430px,100%);pointer-events:none}
+h1{font:600 clamp(32px,5vw,48px)/1 "Pixelify Sans",Nunito,sans-serif;margin:0 0 6px}
+p{margin:0}
+#card{background:var(--ink);color:#fff;padding:10px 14px;width:max-content;max-width:100%}
+#card b{display:block;font-weight:800;font-size:18px}
+#load{position:absolute;inset:0;display:grid;place-content:center;font-size:19px;text-align:center}
+nav{background:var(--paper);padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between}
+nav div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;color:inherit;border:0;min-height:44px;cursor:pointer;background:#ecdfc4;padding:8px 13px}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button[aria-pressed=true]{background:#ffc93c}
+#tiers i{display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-1px}
+@media(max-width:640px){#tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}#tiers button{padding:8px 4px;font-size:15px}#tools{width:100%}#tools button{flex:1}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+</head><body>
+<main id="view"><canvas id="c" aria-label="3D factory"></canvas>
+<header><h1 id="title">Island factory</h1><p id="hint">Tap a machine to see what it does. Drag to look around.</p><div id="card" hidden></div></header>
+<div id="load">Building the factory…</div></main>
+<nav aria-label="Factory controls"><div id="tiers"></div><div id="tools"><button id="grid" aria-pressed="false">Block grid</button><button id="pause" aria-pressed="false">Pause</button><button id="home">Whole island</button></div></nav>
+<script type="module">
+import {Factory,at} from './factory.js';
+const $=i=>document.getElementById(i),load=$('load'),HOME={t:at(5,3.6,0),d:128},film=location.hash==='#film';let F,yaw=.42,pitch=.62,zoom=1,paused=false,goal={...HOME},cur={t:HOME.t.clone(),d:HOME.d};
+try{
+  const r=await fetch('./models.json'),R=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await R.read();if(done)break;parts.push(value);n+=value.length;load.textContent=`Building the factory… ${(n/1048576).toFixed(1)} MB`}
+  F=new Factory($('c'),JSON.parse(await new Blob(parts).text()));
+}catch(e){load.textContent='The 3D view could not start in this browser. '+e.message;throw e}
+load.remove();
+const press=(b,v)=>b.setAttribute('aria-pressed',v);
+$('tiers').innerHTML=Object.entries(F.data.tiers).map(([n,c])=>`<button id="t-${n}" aria-pressed="${n==='Copper'}"><i style="background:#${c[3]}"></i>${n}</button>`).join('');
+const tier=n=>{F.setTier(n);[...$('tiers').children].forEach(b=>press(b,b.id==='t-'+n))};
+[...$('tiers').children].forEach(b=>b.onclick=()=>tier(b.id.slice(2)));
+const grid=v=>{F.overlay.visible=v;press($('grid'),v)};$('grid').onclick=()=>grid(!F.overlay.visible);
+$('pause').onclick=()=>{paused=!paused;press($('pause'),paused);$('pause').textContent=paused?'Play':'Pause'};
+const home=()=>{goal={...HOME};zoom=1;$('card').hidden=true;$('hint').hidden=$('title').hidden=false};$('home').onclick=home;
+const words=s=>s.replace(/([a-z])([A-Z])/g,'$1 $2');
+function show(m){const[w,h,d]=m.info.cells;$('card').innerHTML=`<b>${words(m.name)}</b>${m.info.desc}<br>${w} × ${d} blocks, ${h} high${m.info.watts?`, makes ${m.info.watts} power`:''}`;$('card').hidden=false;$('hint').hidden=$('title').hidden=true;goal={t:m.root.position.clone().add({x:0,y:h*2,z:0}),d:34+Math.max(w,h,d)*5}}
+const pts=new Map(),v=$('view');let gap=0,moved=0;
+v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);if(pts.size===1)moved=0;else moved=99};
+v.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
+v.onpointerup=e=>{pts.delete(e.pointerId);gap=0;if(moved<8){const b=v.getBoundingClientRect(),m=F.pick((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);if(m)show(m)}};
+v.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;pts.set(e.pointerId,e);if(pts.size===1){const dx=e.clientX-o.clientX,dy=e.clientY-o.clientY;moved+=Math.abs(dx)+Math.abs(dy);yaw+=dx*.006;pitch=Math.max(.08,Math.min(1.45,pitch+dy*.005))}else{const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap)zoom=Math.max(.3,Math.min(1.6,zoom*gap/d));gap=d}};
+v.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.3,Math.min(1.6,zoom*(1+e.deltaY*.001)))},{passive:false});
+const fit=()=>F.size(v.clientWidth,v.clientHeight,Math.min(2,devicePixelRatio)),ro=new ResizeObserver(()=>{if(!film)fit()});ro.observe(v);if(!film)fit();
+const warm=s=>{for(let i=0;i<s*20;i++)F.step(.05)};
+window.fac={F,at,warm,grid,tier,shot(dt,t,y,p,d){F.step(dt);F.view(t,y,p,d);F.draw()}};
+if(!film){warm(40);let last=performance.now();requestAnimationFrame(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)F.step(dt);const k=1-Math.exp(-dt*5);cur.t.lerp(goal.t,k);cur.d+=(goal.d-cur.d)*k;F.view(cur.t,yaw,pitch,cur.d*zoom);F.draw()})}
+</script></body></html>

@@ -208,3 +208,30 @@ If your world has its own block grid, use `Landmarks.eachBlock(name, function(bl
 - `models.json`: made by `python source/export_attacks.py .`
 - Run it: `python -m http.server` inside `boss-attacks/`, then open the page
 - These are previews of the motion. The attacks are not Roblox scripts yet; the timings and part names are ready to port.
+
+## Automation machines
+
+45 machines, belts, pipes and power pieces, plus 58 goods that ride the belts. Every cube is 0.25 stud, so 16 cubes make one 4-stud block and the cubes are the same size as the block texture's pixels.
+
+- `automation/models/*.glb`: one file per group (Move, Liquid, Make, Process, Power, Finish, Goods); `automation/AutomationAtlas.png` is their one texture
+- `MachineData.lua`: size in blocks, doors and sockets, moving parts, power, tiers
+- `MachinePlacement.lua`: snaps a machine to the grid, says if it fits, and finds what it connects to
+- `automation/factory/`: a running demo factory for the browser
+
+Rules every machine follows:
+
+- It fills whole blocks. Its origin is the bottom centre of its footprint; front = -Z.
+- Belts run 1.5 studs above the floor of a block. Item doors are centred on a block side and start at belt height: blue = in, orange = out.
+- Pipes and yellow power sockets sit 2 studs up, in the middle of a block side.
+- The `Trim` part shows the tier. Clear its `TextureID` and set `Color` from `MachineData.Tiers`.
+- Only the harvester's arms (they reach over the crops) and the lift platform (it rides up the shaft) leave their own blocks.
+
+```lua
+local MachinePlacement = require(game.ReplicatedStorage.MachinePlacement)
+local grid = MachinePlacement.newGrid()
+local cell = MachinePlacement.snap("AutoFurnace", hit.Position, hit.Normal, turns)
+local machine = grid:place("AutoFurnace", cell, turns) -- nil when something is in the way
+model:PivotTo(MachinePlacement.cframe("AutoFurnace", cell, turns))
+```
+
+Rebuild from `source/`: `python build_auto.py .. build`, `python build_auto.py .. render Move Make Process`, `python export_factory.py ..`. Check with `python auto_check.py`.
