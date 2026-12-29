@@ -240,7 +240,7 @@ def _(o):
     [o.beam('Stormite',ps[4],ps[4]+V((a,1.8,b)),.4,.03) for a,b in((-1,0),(1,0),(0,.9),(0,-.6))]; o.glow('frost','ball',ps[4],.5)
 @Bs('GlassChoir','Radiant','The Glass Choir')
 def _(o):
-    z=6; o.j('Halo',(0,1.2,z)); o.ring('Gold',(0,1.2,z),5.4,.3,(90,0,0),24); o.ring('Silver',(0,1.3,z),4.4,.15,(90,0,0),24); [o.lathe('Diamond',(x*5.4,1.2,z+y*5.4),[(0,-1.2),(.5,0),(0,1.2)],6,(0,90-math.degrees(math.atan2(y,x)),0)) for x,y in ar(12)]; o.glow('rad','el',(0,1.3,z),1,.3,1)
+    z=6; o.j('Halo',(0,1.2,z)); o.ring('Gold',(0,1.2,z),5.4,.3,(90,0,0),24); o.ring('Silver',(0,1.3,z),4.4,.15,(90,0,0),24); [o.lathe('Diamond',(x*5.4,1.2,z+y*5.4),[(0,-1.2),(.5,0),(0,1.2)],6,(0,90-math.degrees(math.atan2(y,x)),0)) for x,y in ar(12)]; o.glow('rad','el',(0,1.3,z),1,.3,1); [o.beam('Gold',(x*.7,1.35,z+y*.7),(x*5.3,1.35,z+y*5.3),.36) for x,y in ar(6)]; [o.beam('Gold',(x,1.3,h),(x,-1,h),.6) for x,h in((4.6,4.4),(0,8),(-4.6,4.4))]
     for n,x,h,c,ex in(('Low',-4.6,4.4,'Sapphire','sad'),('Mid',0,8,'lfRadiant','sing'),('High',4.6,4.4,'Topaz','joy')):
         p=(x,-1.2,h); o.j('Mask'+n,p,'Halo').lathe('Diamond',p,[(1.75,0),(1.6,.5),(.9,.95),(0,1.05)],9,(90,0,0),1,1.4); o.ring('Gold',(x,-1.2,h),1.72,.16,(90,0,0),9); [o.leaf(c,(x+C_(a)*1.5,-1.1,h+S_(a)*2),(x+C_(a)*2.7,-.7,h+S_(a)*3.5),1,.2,(0,1,0)) for a in[.35,.8,1.25,1.57,1.9,2.35,2.8]]; o.b('Diamond',(x,-2.3,h-.3),(.4,.5,1),ch=.1)
         for s in(-1,1):

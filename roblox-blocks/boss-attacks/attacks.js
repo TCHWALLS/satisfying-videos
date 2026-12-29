@@ -49,7 +49,7 @@ export const BOSSES = [
       },
       {
         name: 'Broadside', tip: 'The hull cracks open and fires cannonballs in an arc. Watch the circles.', len: 4.6, run(S, t) {
-          const o = S.k(.2, 0, .9, 1, 3.3, 1, 4.1, 0); S.p('HullL', { rz: o * .22, x: -o * .9 }); S.p('HullR', { rz: -o * .22, x: o * .9 }); S.p('Body', { rx: o * .16 }); S.p('Mast', { rx: o * .1 }); for (const [n] of LR) S.p('Arm' + n, { rx: o * .45 });
+          const o = S.k(.2, 0, .9, 1, 3.3, 1, 4.1, 0); S.p('HullL', { rz: o * .22, x: -o * .9 }); S.p('HullR', { rz: -o * .22, x: o * .9 }); S.p('Body', { rx: o * .16 }); for (const [n] of LR) S.p('Arm' + n, { rx: o * .45 });
           [[-4, -21], [8, -18], [-12, -25], [3, -28], [14, -24], [-8, -15], [0, -20]].forEach(([x, z], i) => {
             const a = 1 + i * .32; S.at(a, () => { const p = S.wp('Body', x > 0 ? 3 : -3, 7, 0); S.mark(x, z, 3.6, 1.2); S.burst(p.x, p.y, p.z, 14, ['#fff', '#c9c4cf', '#ff9a2e'], 7, 6, 1.1, .7); S.shake(.35); S.shoot('CannonballShot', p, V(x, .8, z), 1.2, { arc: 12, scale: 1.9, trail: '#c9c4cf', hit: () => { S.shake(.7); S.burst(x, .6, z, 26, ['#e6cd8a', ...LAVA], 13, 12, 1); } }); });
             const k = (t - a) / .25; if (k > 0 && k < 1) S.p('Body', { y: -.5 * sin(k * PI) });
@@ -79,7 +79,8 @@ export const BOSSES = [
       {
         name: 'Puppet Slam', tip: 'Drops its puppets like hammers, one after the other, then both.', len: 4.8, run(S, t) {
           const f = (a) => S.k(a, 0, a + .55, 1, a + .7, 1, a + .84, -.75, a + 1.15, -.75, a + 1.5, 0), L = f(.2) + f(2.9), R = f(1.35) + f(2.9);
-          for (const [n, s, k] of [['L', -1, L], ['R', 1, R]]) { S.p('Arm1' + n, { rx: k * .75, ry: -s * Math.min(0, k) * .1 }); S.p('Puppet' + n, { rx: -k * .75 + (k > 0 ? sin(t * 20) * .1 : 0), y: Math.min(0, k) * 1.2, z: Math.min(0, k) * 9 }); } S.p('Torso', { rx: (L + R) * .07, ry: (L - R) * .12 }); S.p('Head', { rx: (L + R) * -.08 });
+          for (const [n, s, k] of [['L', -1, L], ['R', 1, R]]) { const q = k > 0 ? k * .8 : k * .3; S.p('Arm1' + n, { rx: q }); S.p('Puppet' + n, { rx: -q + (k > 0 ? sin(t * 20) * .08 : 0) }); } S.p('Torso', { rx: (L + R) * .07, ry: (L - R) * .12 }); S.p('Head', { rx: (L + R) * -.08 });
+          const go = a => S.k(a + .5, 0, a + .84, -8, a + 1.15, -8, a + 1.55, 0); S.p('root', { z: go(.2) + go(1.35) + go(2.9) });
           for (const [a, xs] of [[.2, [-5]], [1.35, [5]], [2.9, [-5, 5]]]) { S.at(a, () => xs.forEach(x => S.mark(x, -13, 5, .84))); S.at(a + .84, () => xs.forEach(x => { S.shake(1); S.burst(x, .5, -13, 36, ['#8d9a3a', '#6a5a48', '#c4f04a'], 14, 11, 1.1); S.ring(x, -13, 13, .55, '#c4f04a', 1.3, 3); })); }
           S.me({ x: S.k(.4, -5, .9, 5, 1.5, 5, 2, -5, 3.1, -5, 3.6, 0), z: S.k(.4, -16, 3.1, -16, 3.6, -25) }); S.hop(3.75, 5); S.hop(1.1, 5); S.hop(2.25, 5);
         }
@@ -98,14 +99,14 @@ export const BOSSES = [
     attacks: [
       {
         name: 'Death Toll', tip: 'Swings hard and rings out three shockwaves. Jump each one.', len: 4.7, run(S, t) {
-          const a = S.k(.2, 0, .8, .5, 1.1, -.42, 1.5, 0, 1.75, .5, 2.05, -.42, 2.5, 0, 2.7, .55, 3, -.45, 3.7, 0); S.p('Bell', { rz: a }); S.p('Clapper', { rz: -a * 1.6 }); for (const [n] of LR) S.p('Chain' + n, { rz: -a * .7 });
+          const a = S.k(.2, 0, .8, .5, 1.1, -.42, 1.5, 0, 1.75, .5, 2.05, -.42, 2.5, 0, 2.7, .55, 3, -.45, 3.7, 0); S.p('Bell', { rz: a }); S.p('Clapper', { rz: -a * 1.1 }); for (const [n] of LR) S.p('Chain' + n, { rz: -a * .7 });
           for (const T of [1.1, 2.05, 3]) { S.at(T, () => { S.shake(.9); S.ring(0, 0, 36, 1.5, '#7fdcff', 2.4, 5); S.burst(0, 3, 0, 24, ICE, 13, 6, .8, .6); for (const y of [7, 9]) S.prop('BellShockwave', .5, (o, u) => { o.position.set(0, y, -5 - u * 4); o.scale.setScalar(1 + u * 2.2); }); }); S.hop(T + .5, 6.5, .75); }
           S.me({ x: 0, z: -19 });
         }
       },
       {
         name: 'Ghost Clap', tip: 'Spreads its chained hands wide, then claps them shut. Back out in time.', len: 3.3, run(S, t) {
-          const o = S.k(.2, 0, 1, 1, 1.35, 1, 1.55, -1, 2.1, -1, 2.9, 0); for (const [n, s] of LR) { S.p('Chain' + n, { ry: o > 0 ? -s * o * .55 : -s * o * .42, rx: o < 0 ? -o * .35 : 0, z: o < 0 ? o * 3 : 0 }); S.p('Hand' + n, { x: s * (o > 0 ? o * 3 : o * 2.2), z: o < 0 ? o * 6 : 0, s: 1 + Math.abs(o) * .5, ry: s * (o < 0 ? -o * .7 : 0) }); } S.p('Bell', { rx: S.k(.2, 0, 1, .15, 1.35, .15, 1.55, -.2, 2.9, 0) });
+          const o = S.k(.2, 0, 1, 1, 1.35, 1, 1.55, -1, 2.1, -1, 2.9, 0); for (const [n, s] of LR) { S.p('Chain' + n, { ry: o > 0 ? -s * o * .6 : -s * o * .93, rx: Math.abs(o) * .7 }); S.p('Hand' + n, { ry: o < 0 ? s * o * .5 : 0, rx: -Math.abs(o) * .35 }); } S.p('root', { z: S.k(1, 0, 1.35, 1.5, 1.55, -8, 2.1, -8, 2.9, 0) }); S.p('Bell', { rx: S.k(.2, 0, 1, .15, 1.35, .15, 1.55, -.2, 2.9, 0) });
           S.at(.5, () => S.mark(0, -15, 6.5, 1.05)); S.at(1.55, () => { S.shake(1.3); S.burst(0, 6, -13, 60, ICE, 20, 9, 1.1); S.ring(0, -13, 11, .4, '#cfeaf2', 1.5, 2, 5); }); S.me({ x: 0, z: S.k(1, -16, 1.45, -27) });
         }
       },
@@ -171,24 +172,24 @@ export const BOSSES = [
   },
   {
     id: 'GlassChoir', name: 'The Glass Choir', floor: 'RadiantStoneTile', sky: '#f3b9c6', about: 'Three singing masks that throw your own shots back at you.', cam: { d: 54, at: [0, 6, -9] },
-    idle(S, t) { S.p('Halo', { y: 1 + sin(t * 1.5) * .3 }); ['Low', 'Mid', 'High'].forEach((n, i) => { S.p('Mask' + n, { y: sin(t * 2 + i * 2) * .3, rz: sin(t * 1.6 + i) * .06 }); S.p('Hand' + n, { y: sin(t * 2.4 + i) * .2 }); }); },
+    idle(S, t) { S.p('Halo', { y: 1 + sin(t * 1.5) * .3 }); ['Low', 'Mid', 'High'].forEach((n, i) => { S.p('Mask' + n, { y: sin(t * 2 + i * 2) * .12, rz: sin(t * 1.6 + i) * .06 }); S.p('Hand' + n, { rx: sin(t * 2.4 + i) * .06 }); }); },
     attacks: [
       {
         name: 'Three-Part Song', tip: 'Each mask sings in turn and sends notes on its own beat.', len: 5.1, run(S, t) {
-          ['High', 'Mid', 'Low'].forEach((n, i) => { for (const r of [0, 1]) { const a = .7 + i * .6 + r * 1.9, u = S.k(a - .35, 0, a, 1, a + .35, 1, a + .6, 0); S.p('Mask' + n, { z: -u * 2, rx: u * .25, s: 1 + u * .22, rz: u * sin(t * 26) * .05 }); S.p('Hand' + n, { rx: u * .5, y: u * .8 }); S.every(a, a + .3, .15, q => { const p = S.wp('Mask' + n, 0, -.5, -2); S.burst(p.x, p.y, p.z, 5, ['#ffc3dd', '#bfeef5'], 4, 3, .6, .5); for (let k = -1; k <= 1; k++) { const b = k * .3 + (q - 1) * .1; S.shoot('SungNote', p, V(p.x * .5 + sin(b) * 30, 2.2, p.z - 30), 1.25, { scale: 2.3, face: false, trail: '#ffc3dd' }); } }); } });
-          S.me({ x: S.k(.7, 0, 1.2, 4, 2.15, 4, 2.45, 2.5, 2.95, 2.5, 3.25, 4, 4.05, 4, 4.35, 2.5), z: -22 });
+          ['High', 'Mid', 'Low'].forEach((n, i) => { for (const r of [0, 1]) { const a = .7 + i * .6 + r * 1.9, u = S.k(a - .35, 0, a, 1, a + .35, 1, a + .6, 0); S.p('Mask' + n, { rx: u * .16, s: 1 + u * .28, rz: u * sin(t * 26) * .05 }); S.p('Hand' + n, { rx: u * .3 }); S.every(a, a + .3, .15, q => { const p = V([-4.6, 0, 4.6][i], [5, 8.5, 5][i], -3.4); S.burst(p.x, p.y, p.z, 5, ['#ffc3dd', '#bfeef5'], 4, 3, .6, .5); for (let k = -1; k <= 1; k++) { const b = k * .3 + (q - 1) * .1; S.shoot('SungNote', p, V(p.x * .5 + sin(b) * 30, 2.2, p.z - 30), 1.25, { scale: 2.3, face: false, trail: '#ffc3dd' }); } }); } });
+          S.me({ x: S.k(.7, 0, 1.2, -1, 1.6, -1, 1.95, 1, 2.42, 1, 2.62, 2, 3.08, 2, 3.35, -1, 3.5, -1, 3.85, 1, 4.32, 1, 4.52, 2), z: -22 });
         }
       },
       {
         name: 'Halo Spears', tip: 'The halo spins, spears line up, then fly one by one along the lanes.', len: 4.6, run(S, t) {
-          S.p('Halo', { rz: S.k(.2, 0, 3.6, 0) }); const g = S.k(.2, 0, .9, 1, 3.6, 1, 4.3, 0);['Low', 'Mid', 'High'].forEach((n, i) => { const a = i * 2.094 + S.k(.3, 0, 3.8, 2 * PI), b = i * 2.094; void a; void b; S.p('Mask' + n, { ry: S.k(.3, 0, 3.8, 2 * PI), z: g * .8 }); });
+          S.p('Halo', { ry: sin(t * 3) * .12 * S.k(.2, 0, .8, 1, 3.6, 1, 4.2, 0) }); const g = S.k(.2, 0, .9, 1, 3.6, 1, 4.3, 0);['Low', 'Mid', 'High'].forEach((n, i) => { S.p('Mask' + n, { rx: g * .14, rz: g * sin(t * 5 + i * 2) * .16, s: 1 + g * .1 }); });
           for (let i = 0; i < 9; i++) { const a = .6 + i * .1, go = 1.9 + i * .22, q = PI * (.08 + .84 * i / 8), h = V(cos(q) * 10.5, 4 + sin(q) * 10, -1), x = -14 + ((i * 4) % 9) * 3.5; S.at(a, () => S.prop('GlassSpear', go - a, (o, u, s) => { o.position.copy(h); o.lookAt(x, .6, -24); o.children[0].rotation.y = PI; o.children[0].rotation.z = s * 5; o.scale.setScalar(2.2 * Math.min(1, s * 5)); })); S.at(go - .6, () => S.lane(h.x, -4, x, -27, 2.4, .85, '#ff5f9a')); S.at(go, () => S.shoot('GlassSpear', h, V(x, .8, -24), .33, { scale: 2.2, hit: () => { S.shake(.6); S.burst(x, .8, -24, 18, ['#bfeef5', '#fff', '#ffc3dd'], 12, 10, .8); } })); }
           S.me({ x: S.k(1.6, 0, 2, 1.8, 2.7, 1.8, 3, -1.8, 3.5, -1.8), z: -22 });
         }
       },
       {
         name: 'Mirror Verse', tip: 'The masks turn to mirrors. Arrows bounce straight back, so hold your fire.', len: 4.6, run(S, t) {
-          const u = S.k(.2, 0, .8, 1, 3.7, 1, 4.4, 0);['Low', 'Mid', 'High'].forEach((n, i) => { S.p('Mask' + n, { ry: S.k(.2 + i * .1, 0, .9 + i * .1, 2 * PI), x: (i - 1) * -u * 1.2 * (i === 1 ? 0 : 1), z: -u * 2, s: 1 + u * .18 }); S.p('Hand' + n, { y: u * 1.6, z: -u * 1 }); }); S.every(.6, 3.6, .09, i => S.gather(S.wp('Mask' + ['Low', 'Mid', 'High'][i % 3], 0, 0, -1), '#fff', 3.4));
+          const u = S.k(.2, 0, .8, 1, 3.7, 1, 4.4, 0); S.p('Halo', { ry: S.k(.2, 0, 1, 2 * PI) });['Low', 'Mid', 'High'].forEach((n, i) => { S.p('Mask' + n, { s: 1 + u * .18, rz: u * sin(t * 4 + i * 2) * .06 }); S.p('Hand' + n, { rx: u * .25 }); }); S.every(.6, 3.6, .09, i => S.gather(S.wp('Mask' + ['Low', 'Mid', 'High'][i % 3], 0, 0, -1), '#fff', 3.4));
           const M = ['Mid', 'Low', 'High', 'Mid', 'Low'], X = [0, 3, -3, 1, 4]; for (let i = 0; i < 5; i++) S.at(1.1 + i * .5, () => { const a = V(S.me_.x, 3.2, -19.5), b = S.wp('Mask' + M[i], 0, 0, -2.2); S.shoot('WoodenArrow', a, b, .32, { safe: true, scale: 1.8, hit: () => { S.shake(.35); S.burst(b.x, b.y, b.z, 12, ['#fff', '#bfeef5', '#ffc3dd'], 9, 5, .7, .5); S.shoot('WoodenArrow', b, V(X[i] - 1, .6, -23), .55, { scale: 1.8, trail: '#ff5f9a', hit: q => S.burst(q.x, .5, q.z, 6, '#ff5f9a', 6, 5, .6, .5) }); } }); });
           S.me({ aim: true, x: S.k(1.5, 0, 1.85, 4, 2.1, 3, 2.4, -2, 2.6, -2, 2.9, 3, 3.1, 1, 3.5, -4), z: -22 });
         }
@@ -207,14 +208,14 @@ export const BOSSES = [
       },
       {
         name: 'Tidal Wall', tip: 'Tips its bowl and a wave rolls over the floor. Find the gap.', len: 4.3, run(S, t) {
-          const u = S.k(.2, 0, .9, 1, 1.3, 1, 1.7, -.3, 2.6, 0); S.p('Arm1L', { rx: u * .5, rz: -Math.max(0, u) * .2 }); S.p('Torso', { rx: u * .12, y: Math.max(0, u) * .4 }); S.p('Head', { rx: u * .2 }); S.at(.8, () => { [-15, -10, -5, 5, 10, 15].forEach(x => S.lane(x, -8, x, -36, 4.8, .9, '#3d9bff')); });
+          const u = S.k(.2, 0, .9, 1, 1.3, 1, 1.7, -.3, 2.6, 0); S.p('Arm1L', { rx: u * .5, rz: -Math.max(0, u) * .2 }); S.p('Torso', { rx: u * .12 }); S.p('Head', { rx: u * .2 }); S.at(.8, () => { [-15, -10, -5, 5, 10, 15].forEach(x => S.lane(x, -8, x, -36, 4.8, .9, '#3d9bff')); });
           S.every(1.3, 1.8, .05, () => { const p = S.wp('Arm1L', -3, 4, -3); S.burst(p.x, p.y, p.z, 5, WATER, 6, 3, .9); });[-15, -10, -5, 5, 10, 15].forEach((x, i) => S.at(1.7, () => S.prop('TidalWall', 2.3, (o, q, a) => { o.position.set(x, .2 - 5 * Math.max(0, 1 - a * 4, (q - .88) * 8), -7 - q * 31); o.scale.set(1.02, 1.7 + .15 * sin(a * 9 + i), 1.6); })));
           S.every(1.75, 3.8, .06, () => { const z = -9 - (S.t - 1.7) / 2.3 * 31, x = S.rnd(-17, 17); if (Math.abs(x) > 3) S.burst(x, 4.5, z, 3, WATER, 4, 5, .8, .6); }); S.at(1.7, () => S.shake(.9)); S.me({ x: S.k(1.2, 9, 2.1, 0), z: -22 });
         }
       },
       {
         name: 'Trident Quake', tip: 'Drives its trident down and water spouts burst up under your feet.', len: 4.9, run(S, t) {
-          for (const a of [.2, 2]) { const u = S.k(a, 0, a + .6, 1, a + .8, 1, a + .94, -.3, a + 1.3, -.3, a + 1.7, 0); S.p('Arm1R', { rx: u * .35, y: u * 2.4 }); S.p('Torso', { y: u * .5, rx: u * .1 }); S.p('Arm2L', { rx: u * .3 }); S.p('Arm2R', { rx: u * .3 }); S.at(a + .94, () => { S.shake(1.2); S.burst(6, .5, -7, 30, ['#3f8a78', '#e0b050', '#fff'], 13, 11, 1); S.ring(6, -7, 9, .4, '#7dffc4', 1.2, 2); }); }
+          for (const a of [.2, 2]) { const u = S.k(a, 0, a + .6, 1, a + .8, 1, a + .94, -.3, a + 1.3, -.3, a + 1.7, 0); S.p('Arm1R', { rx: u * .5 }); S.p('Torso', { rx: u * .12 }); S.p('Arm2L', { rx: u * .3 }); S.p('Arm2R', { rx: u * .3 }); S.at(a + .94, () => { S.shake(1.2); S.burst(6, .5, -7, 30, ['#3f8a78', '#e0b050', '#fff'], 13, 11, 1); S.ring(6, -7, 9, .4, '#7dffc4', 1.2, 2); }); }
           [[1.14, [[0, -21], [-8, -17], [8, -24], [-11, -27]]], [2.94, [[4, -18], [-4, -24], [12, -19], [2, -29], [-13, -20]]]].forEach(([a, L]) => L.forEach(([x, z], i) => { const b = a + i * .08; S.at(b, () => S.mark(x, z, 3.2, .75, '#3d9bff')); S.at(b + .75, () => { S.shake(.7); S.burst(x, .5, z, 40, WATER, 5, 26, 1.3, 1.2); S.prop('TideOrb', .8, (o, q) => { o.position.set(x, 13 * sin(q * PI), z); o.scale.setScalar(2.4); o.rotation.y = q * 8; }); }); }));
           S.me({ x: S.k(1.3, 0, 1.7, 3.8, 3, 4, 3.5, 7), z: S.k(1.3, -21, 1.7, -19, 3, -18, 3.5, -24) });
         }
@@ -243,7 +244,7 @@ export const BOSSES = [
       },
       {
         name: 'Compass Rose', tip: 'Drops a spinning compass that sweeps four beams. Jump every spoke.', len: 5.3, run(S, t) {
-          const u = S.k(.2, 0, .9, 1, 4.3, 1, 5, 0); S.p('ArmL', { rx: u * 1, rz: -u * .25 }); S.p('ArmR', { rx: u * 1, rz: u * .25 }); S.p('Torso', { y: u * 3, rx: u * .08 }); S.p('Head', { rx: u * .15 }); S.p('Cape', { rx: u * .35 }); const C = V(0, 1.1, -15), ang = () => S.k(1.3, 0, 4.2, 3.7);
+          const u = S.k(.2, 0, .9, 1, 4.3, 1, 5, 0); S.p('ArmL', { rx: u * 1, rz: -u * .25 }); S.p('ArmR', { rx: u * 1, rz: u * .25 }); S.p('Torso', { y: u * 3, rx: u * .08 }); S.p('Head', { rx: u * .15 }); S.p('Cape', { rx: u * .2 }); const C = V(0, 1.1, -15), ang = () => S.k(1.3, 0, 4.2, 3.7);
           S.at(.4, () => S.mark(0, -15, 4.5, .9, '#ff5fb0')); S.at(.8, () => S.prop('CompassRay', 3.7, (o, q, a) => { o.position.set(0, 1 + 16 * Math.max(0, 1 - a * 2) ** 2, -15); o.rotation.y = -ang(); o.scale.setScalar(3 * Math.min(1, (1 - q) * 9)); })); S.at(1.3, () => { S.shake(1); S.ring(0, -15, 8, .4, '#d59bff', 1.4, 2); for (let i = 0; i < 4; i++) S.beam(2.9, i % 2 ? '#ff5fb0' : '#b05cff', q => { const a = ang() + i * PI / 2 + .5, r = 23 * Math.min(1, q * 7, (1 - q) * 9); return [C, V(C.x + cos(a) * r, C.y, C.z + sin(a) * r), 1.5]; }); });
           S.every(1.4, 4.1, .07, i => { const a = ang() + (i % 4) * PI / 2 + .5, r = S.rnd(5, 22); S.burst(cos(a) * r, 1, -15 + sin(a) * r, 2, ['#ffb0dc', '#d59bff'], 3, 5, .7, .5); });
           S.me({ x: 0, z: -23.5 }); for (let i = 0; i < 4; i++) { const want = 3 * PI / 2 - .5 - i * PI / 2; if (want > 0 && want < 3.7) { let lo = 0, hi = 1; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; m * m * (3 - 2 * m) < want / 3.7 ? lo = m : hi = m; } S.hop(1.3 + lo * 2.9 - .36, 6.5, .72); } }

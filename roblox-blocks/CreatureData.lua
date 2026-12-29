@@ -628,7 +628,7 @@ local CreatureData = {
 			HeadGlow = { parent = "Head", pivot = Vector3.new(-0.000, 6.000, -4.000), centre = Vector3.new(0.000, 6.300, -8.325), size = Vector3.new(3.600, 0.900, 0.450), glow = Color3.fromRGB(127, 220, 255) },
 		} },
 		[78] = { name = "GlassChoir", displayName = "The Glass Choir", category = "Boss", area = "Radiant", ai = "boss", size = Vector3.new(14.40, 13.05, 4.50), joints = {
-			Halo = { pivot = Vector3.new(-0.000, 6.000, 1.200), centre = Vector3.new(0.000, 6.075, 1.125), size = Vector3.new(13.500, 13.050, 1.350) },
+			Halo = { pivot = Vector3.new(-0.000, 6.000, 1.200), centre = Vector3.new(0.000, 6.075, 0.450), size = Vector3.new(13.500, 13.050, 2.700) },
 			HaloGlow = { parent = "Halo", pivot = Vector3.new(-0.000, 6.000, 1.200), centre = Vector3.new(0.000, 6.075, 1.350), size = Vector3.new(1.800, 2.250, 0.900), glow = Color3.fromRGB(255, 195, 221) },
 			MaskLow = { parent = "Halo", pivot = Vector3.new(4.600, 4.400, -1.200), centre = Vector3.new(4.500, 4.950, -1.575), size = Vector3.new(5.400, 6.300, 2.250) },
 			MaskLowGlow = { parent = "MaskLow", pivot = Vector3.new(4.600, 4.400, -1.200), centre = Vector3.new(4.725, 4.500, -2.250), size = Vector3.new(2.250, 1.800, 0.900), glow = Color3.fromRGB(213, 155, 255) },
