@@ -15,7 +15,7 @@ def pack(o):
 AX=dict(x=[-1,0,0],y=[0,0,1],z=[0,1,0]); M={}; I={}
 for n in dict.fromkeys(l[0] for l in LAYOUT):
     d=MS[n]; o=Mac(n,d['cells']); d['fn'](o); M[n]=pack(o); w,dp,h=d['cells']
-    I[n]=dict(cells=[w,h,dp],cat=d['cat'],desc=d['desc'],watts=d.get('watts',0),ports=[dict(k=k,at=[-(q[0]-o.W/2)*H,q[2]*H,(q[1]-o.D/2)*H],f=[-r[0],r[2],r[1]]) for k,q,r in o.ports],anim={p:{k:([AX[v[0]],*v[1:]] if isinstance(v,tuple) else v) for k,v in a.items()} for p,a in o.anim.items()})
+    I[n]=dict(cells=[w,h,dp],cat=d['cat'],desc=d['desc'],watts=d.get('watts',0),secs=d.get('secs',0),ports=[dict(k=k,at=[-(q[0]-o.W/2)*H,q[2]*H,(q[1]-o.D/2)*H],f=[-r[0],r[2],r[1]]) for k,q,r in o.ports],anim={p:{k:([AX[v[0]],*v[1:]] if isinstance(v,tuple) and isinstance(v[0],str) else v) for k,v in a.items()} for p,a in o.anim.items()})
 G={n:pack(goods(n)) for n in 'CopperOre CopperDust CopperBar CopperPlate Log Planks StoneChunk WheatSheaf CaughtFish PotionVial'.split()}
 def png(im): b=BytesIO(); im.save(b,'PNG'); return base64.b64encode(b.getvalue()).decode()
 tex={}

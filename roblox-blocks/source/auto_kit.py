@@ -7,6 +7,7 @@ vox.CALM.update({k:.3 for k in('Copper','brick','kelp','petP','petR','petY','pet
 BELT=6                       # belt surface, in cubes above the floor of a cell
 MS={}
 def M(name,cat,cells,desc,reach=0,**k):
+    """secs = length of one job; such a machine only moves while it has work"""
     def d(fn): assert name not in MS,name; MS[name]=dict(cat=cat,cells=cells,desc=desc,reach=reach,fn=fn,**k); return fn
     return d
 class Mac:
@@ -58,11 +59,12 @@ class Mac:
     def face(s,side,t,z,dep):
         """box on a side: t = range along the side, dep = range inward"""
         a,b=dep; return {'L':((a,b),t,z),'R':((s.W-b,s.W-a),t,z),'F':(t,(a,b),z),'B':(t,(s.D-b,s.D-a),z)}[side]
-    def port(s,kind,side,cell=0,level=0,open_=False):
+    def port(s,kind,side,cell=0,level=0,open_=False,through=False):
         """item door: opening 10 wide and 8 tall right above the belt line. blue = in, orange = out"""
         s.at(); o=cell*U+8; z=level*U; dr={'L':(-1,0,0),'R':(1,0,0),'F':(0,-1,0),'B':(0,1,0)}[side]; q={'L':(0,o,z+BELT),'R':(s.W,o,z+BELT),'F':(o,0,z+BELT),'B':(o,s.D,z+BELT)}[side]; s.ports.append((kind,q,dr))
         if open_: return s
         c='lfCap' if kind=='in' else 'pump'
+        if through: s.b(c,*s.face(side,(o-6,o+6),(z+3,z+15),(0,2))); s.b(None,*s.face(side,(o-5,o+5),(z+6,z+14),(0,3))); s.b('cBlack',*s.face(side,(o-5,o+5),(z+3,z+6),(0,3))); return s
         s.b(c,*s.face(side,(o-6,o+6),(z+3,z+15),(0,2))); s.b(None,*s.face(side,(o-5,o+5),(z+6,z+14),(0,6))); s.b('cBlack',*s.face(side,(o-5,o+5),(z+3,z+6),(0,6))); s.b('ink',*s.face(side,(o-6,o+6),(z+5,z+15),(6,7)))
         for i in range(3): s.b('petY',*s.face(side,(o-1-i,o-i),(z+5,z+6),(2+i if kind=='out' else 4-i,)*1+((3+i) if kind=='out' else 5-i,))); s.b('petY',*s.face(side,(o+i,o+1+i),(z+5,z+6),(2+i if kind=='out' else 4-i,)*1+((3+i) if kind=='out' else 5-i,)))
         return s
@@ -77,6 +79,7 @@ class Mac:
         """[(part, mesh, position)] with the origin at the bottom centre of the footprint, front = -Z in Roblox"""
         ox,oy=s.W//2,s.D//2; R={k:{(x-ox,y-oy,z):m for (x,y,z),m in g.items()} for k,g in s.G.items() if g}; piv={k:V(((p[0]-ox)*H,(p[1]-oy)*H,p[2]*H)) for k,p in s.piv.items()}
         for k,g in R.items():
-            if k in('Body','Trim','Glow','Glass'):
+            if k not in s.anim:
                 for x,y,z in g: assert -ox<=x<ox and -oy<=y<oy and 0<=z<s.Z,(s.name,k,'outside its cells',(x+ox,y+oy,z))
-        s.R=vox.split(R); return vox.finish(s,R,H,piv)
+        # moving parts keep their own cubes and the fixed parts keep theirs, so nothing leaves a hole when it moves
+        fix={k:g for k,g in R.items() if k not in s.anim}; s.R=vox.split(fix); s.R.update({k:dict(g) for k,g in R.items() if k in s.anim}); return vox.finish(s,R,H,piv)

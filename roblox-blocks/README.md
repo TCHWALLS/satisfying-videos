@@ -215,6 +215,7 @@ If your world has its own block grid, use `Landmarks.eachBlock(name, function(bl
 
 - `automation/models/*.glb`: one file per group (Move, Liquid, Make, Process, Power, Finish, Goods); `automation/AutomationAtlas.png` is their one texture
 - `MachineData.lua`: size in blocks, doors and sockets, moving parts, power, tiers
+- `MachineMotion.lua`: moves the parts; a machine only moves while it has something to work on
 - `MachinePlacement.lua`: snaps a machine to the grid, says if it fits, and finds what it connects to
 - `automation/factory/`: a running demo factory for the browser
 
@@ -234,4 +235,4 @@ local machine = grid:place("AutoFurnace", cell, turns) -- nil when something is 
 model:PivotTo(MachinePlacement.cframe("AutoFurnace", cell, turns))
 ```
 
-Rebuild from `source/`: `python build_auto.py .. build`, `python build_auto.py .. render Move Make Process`, `python export_factory.py ..`. Check with `python auto_check.py`.
+Rebuild from `source/`: `python build_auto.py .. build`, `python build_auto.py .. render Move Make Process`, `python export_factory.py ..`. Check with `python auto_check.py` (line-up) and `python auto_motion.py` (moving parts never cut into fixed ones).

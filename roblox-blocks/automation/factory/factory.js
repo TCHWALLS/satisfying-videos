@@ -8,9 +8,12 @@ const SPEED = 5, GAP = 2.3;
 // what each machine makes: input good -> output good, how many, seconds. Makers have no input.
 const JOBS = {
   OreDrill: [null, 'CopperOre', 1, 1.7], Crusher: ['CopperOre', 'CopperDust', 2, 1], AutoFurnace: ['CopperDust', 'CopperBar', 1, .8], AutoPress: ['CopperBar', 'CopperPlate', 1, .8],
-  TreeFarm: [null, 'Log', 1, 2.4], AutoSawmill: ['Log', 'Planks', 2, 1.4], FishTrap: [null, 'CaughtFish', 1, 2.6], StoneMaker: [null, 'StoneChunk', 1, 2.2],
+  TreeFarm: [null, 'Log', 2, 5], AutoSawmill: ['Log', 'Planks', 2, 1.4], FishTrap: [null, 'CaughtFish', 1, 2.6], StoneMaker: [null, 'StoneChunk', 1, 3.6],
   CropHarvester: [null, 'WheatSheaf', 1, 1.8], Brewery: ['WheatSheaf', 'PotionVial', 1, 1.4],
 };
+
+// value of a list of [progress, value] keys at p
+const along = (K, p) => { for (let i = 0; i < K.length; i++) if (p <= K[i][0]) { if (!i) return K[0][1]; const [a, x] = K[i - 1], [b, y] = K[i]; return b > a ? x + (y - x) * (p - a) / (b - a) : y; } return K[K.length - 1][1]; };
 
 export class Factory {
   constructor(canvas, data) {
@@ -50,7 +53,7 @@ export class Factory {
     }
     this.scene.add(root); root.updateMatrixWorld();
     const ports = info.ports.map(p => ({ k: p.k, at: V(...p.at).applyAxisAngle(UP, root.rotation.y).add(root.position), f: V(...p.f).applyAxisAngle(UP, root.rotation.y).round() }));
-    const m = { name, info, root, parts, ports, cell: [x, y, z], size: [sw, h, sd], q: 0, clock: 0, out: 0, line: [], turn: 0, phase: this.machines.length * .37 };
+    const m = { name, info, root, parts, ports, cell: [x, y, z], size: [sw, h, sd], q: 0, clock: 0, jobs: 0, kick: 0, out: 0, line: [], turn: 0, phase: this.machines.length * .37 };
     root.traverse(o => o.userData.machine = m); this.machines.push(m); return m;
   }
   link() {
@@ -65,13 +68,14 @@ export class Factory {
       for (const o of this.machines) for (const q of o.ports) if (q.k === 'drop' && Math.hypot(q.at.x - spot.x, q.at.z - spot.z) < .1 && q.at.y < spot.y) best = [o, q];
       if (best) { p.to = best[0]; p.port = best[1]; p.fall = true; }
     }
+    for (const m of this.machines) if (m.name === 'LiftBottom') { m.shaft = [m]; for (let n = m; (n = n.ports.find(p => p.k === 'liftAbove')?.to);) m.shaft.push(n); m.ready = true; }
     this.sender = this.machines.find(m => m.name === 'ItemSender'); this.receiver = this.machines.find(m => m.name === 'ItemReceiver');
   }
   isBelt(m) { return /^(Conveyor|Splitter|Merger|Sorter|Lift|Hopper)/.test(m.name); }
   // the path an item takes through a belt piece: points in studs
   path(m, from, to, fallFrom) {
     const a = from.at.clone(), b = to.at.clone(), mid = V(m.root.position.x, 0, m.root.position.z);
-    if (m.name === 'Hopper') return [fallFrom.clone(), fallFrom.clone().lerp(V(mid.x, fallFrom.y, mid.z), .6).add(V(0, -.5, 0)), V(mid.x, a.y + 1, mid.z), V(mid.x, a.y - 2.5, mid.z), b];
+    if (m.name === 'Hopper') return [fallFrom.clone(), fallFrom.clone().lerp(V(mid.x, fallFrom.y, mid.z), .6).add(V(0, -.5, 0)), V(mid.x, b.y, mid.z), b];
     if (m.name === 'ConveyorRamp') return [a, b];
     mid.y = from.k === 'liftBelow' ? b.y : a.y; return [a, mid, b];
   }
@@ -79,7 +83,7 @@ export class Factory {
     const mesh = new THREE.Mesh(this.geometry('good' + kind, this.data.goods[kind][0]), this.solid); mesh.castShadow = mesh.receiveShadow = true; this.scene.add(mesh);
     const it = { kind, mesh, face: 0 }; this.items.push(it); this.enter(it, m, port, from); return it;
   }
-  room(m) { return !m.line.length || m.line[m.line.length - 1].s >= GAP; }
+  room(m) { if (m.shaft) return m.ready; return !m.line.length || m.line[m.line.length - 1].s >= GAP; }
   exit(m) {
     const outs = m.ports.filter(p => (p.k === 'out' || p.k === 'liftAbove') && p.to); if (!outs.length) return null;
     return outs[m.turn++ % outs.length];
@@ -90,17 +94,19 @@ export class Factory {
   accepts(m, kind) { return JOBS[m.name]?.[0] === kind ? m.q < 4 : /StorageHub|AutoSeller|ItemSender/.test(m.name); }
   take(m, it) {
     it.m.line.splice(it.m.line.indexOf(it), 1); this.scene.remove(it.mesh); this.items.splice(this.items.indexOf(it), 1);
-    if (m.name === 'AutoSeller') { this.sold++; m.kick = 1; } else if (m.name === 'StorageHub') this.stored++; else if (m === this.sender) { (this.sent ||= []).push([it.kind, 1]); } else m.q++;
+    if (m.name === 'AutoSeller') { this.sold++; m.kick = 1.2; } else if (m.name === 'StorageHub') { this.stored++; m.kick = 1.2; } else if (m === this.sender) { (this.sent ||= []).push([it.kind, 1]); } else m.q++;
   }
   step(dt) {
     this.t += dt;
     for (const m of this.machines) {
       const job = JOBS[m.name], outP = m.ports.find(p => p.k === 'out');
       if (job) {
-        const busy = !job[0] || m.q > 0; m.on = busy || m.out > 0;
-        if (busy && m.out < 3) { m.clock += dt; if (m.clock >= job[3]) { m.clock = 0; if (job[0]) m.q--; m.out += job[2]; } }
+        // works only with something to work on and somewhere to put it
+        const secs = m.info.secs || job[3]; m.on = m.clock > 0 || (!job[0] || m.q > 0) && m.out < 3;
+        if (m.on) { m.clock += dt; if (m.clock >= secs) { m.clock = 0; m.jobs++; if (job[0]) m.q--; m.out += job[2]; m.on = (!job[0] || m.q > 0) && m.out < 3; } }
         if (m.out > 0 && outP.to && this.room(outP.to)) { m.out--; this.spawn(job[1], outP.to, outP.port); }
-      }
+      } else if (/StorageHub|AutoSeller/.test(m.name)) { m.kick = Math.max(0, m.kick - dt); m.on = m.kick > 0; } else m.on = true;
+      if (m.shaft) this.lift(m, dt);
       if (m === this.receiver && this.sent?.length) { this.sent.forEach(q => q[1] -= dt); if (this.sent[0][1] <= 0 && this.room(outP.to)) this.spawn(this.sent.shift()[0], outP.to, outP.port); }
       this.animate(m, dt);
     }
@@ -118,17 +124,27 @@ export class Factory {
     }
     if (this.crop) for (const c of this.crop) { c.age = Math.min(1, c.age + dt / 9); const h = this.harvester; if (h) { const a = Math.atan2(c.z - h.root.position.z, c.x - h.root.position.x), r = -h.root.children.find(k => k === h.parts.Arms).rotation.y; const e = ((a - r) % (Math.PI / 2) + Math.PI / 2) % (Math.PI / 2); if (e < .12 && c.age >= 1) c.age = .15; } c.g.scale.y = c.age; }
   }
+  // the same sums as MachineMotion.lua: `on` = has work, p = how far the job is (0-1)
   animate(m, dt) {
-    const run = m.on !== false ? 1 : 0; m.time = (m.time ?? m.phase) + dt * run;
+    const p = m.info.secs ? Math.min(1, m.clock / m.info.secs) : 0; if (m.on) m.time = (m.time ?? m.phase) + dt; const t = m.time ?? m.phase;
     for (const [n, a] of Object.entries(m.info.anim)) {
-      const o = m.parts[n]; if (!o) continue; const t = m.time; o.position.copy(o.userData.home);
-      if (a.spin) o.setRotationFromAxisAngle(V(...a.spin[0]), t * a.spin[1] * Math.PI * 2);
+      const o = m.parts[n]; if (!o || a.lift) continue; o.position.copy(o.userData.home);
+      if (a.show) o.visible = m.on && p >= a.show[0] && p < a.show[1];
+      if (a.spin && (!a.during || p >= a.during[0] && p < a.during[1])) o.setRotationFromAxisAngle(V(...a.spin[0]), t * a.spin[1] * Math.PI * 2);
       if (a.swing) o.setRotationFromAxisAngle(V(...a.swing[0]), Math.sin(t / a.swing[2] * Math.PI * 2) * a.swing[1] * Math.PI / 180);
-      if (a.slide) { const u = (1 - Math.cos(t / a.slide[2] * Math.PI * 2)) / 2; o.position.addScaledVector(V(...a.slide[0]), a.slide[1] * u); }
-      if (a.grow) { const j = m.clock / 2.4; o.scale.setScalar(Math.max(.05, Math.min(1, j * 1.35))); }
+      if (a.tip) o.setRotationFromAxisAngle(V(...a.tip[0]), along(a.tip[1], p) * Math.PI / 180);
+      if (a.slide) o.position.addScaledVector(V(...a.slide[0]), a.slide[1] * (1 - Math.cos(t / a.slide[2] * Math.PI * 2)) / 2);
+      if (a.move) { const K = a.move[1]; let v = along(K, p); if (a.alternate && m.jobs % 2) v = K[K.length - 1][1] - v; o.position.addScaledVector(V(...a.move[0]), v); }
+      if (a.grow) o.scale.setScalar(along(a.grow, p));
+      if (a.stretch) o.scale.x = Math.max(.001, along(a.stretch[1], p));
       if (a.pulse) o.scale.setScalar(1 + Math.sin(t * 5) * a.pulse * .5);
     }
-    if (m.name === 'LiftBottom') { m.parts.Platform.position.copy(m.parts.Platform.userData.home); m.parts.Platform.visible = false; }
+  }
+  // one item at a time: the platform carries it up the shaft, then comes back down
+  lift(b, dt) {
+    const o = b.parts.Platform, home = o.userData.home.y, it = b.shaft.flatMap(m => m.line).find(i => Math.hypot(i.mesh.position.x - b.root.position.x, i.mesh.position.z - b.root.position.z) < .3);
+    if (it) o.position.y = Math.max(home, it.mesh.position.y - b.root.position.y - .25); else if (!b.shaft.some(m => m.line.length)) o.position.y = Math.max(home, o.position.y - dt * 9);
+    b.ready = o.position.y <= home + .05 && !b.shaft.some(m => m.line.length);
   }
   setTier(t) { this.tier = t; for (const [m, id, p] of this.trims) m.geometry = this.geometry(id + t, p, t); }
   // ---- surroundings
