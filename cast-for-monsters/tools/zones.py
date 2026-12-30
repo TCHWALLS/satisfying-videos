@@ -1,368 +1,219 @@
-"""Five lane segments that line up end to end, beach first.
-Local space: x across the lane, z from 0 (nearest the beach) to -LEN. Water line is y=0."""
-from kit import *
-sin, cos, pi = math.sin, math.cos, math.pi
-LEN, LANE, BANK, WALL = 150, 27, 66, 78
+"""Five lane segments as stud voxels (1 block = 1 stud). They line up end to end, beach first.
+x across the lane, z from 0 (nearest the beach) to -LEN. Water line is y=0. Everything is one connected piece."""
+import random
+from vox import *
+LEN, LANE, BANK, WALL = 150, 27, 66, 70
+G5 = {'A': '25755', 'B': '65656', 'C': '34443', 'D': '65556', 'E': '74647', 'F': '74644', 'G': '34553', 'H': '55755', 'I': '72227', 'K': '55655', 'L': '44447', 'N': '57755', 'O': '75557', 'P': '75744', 'R': '65655', 'S': '34216', 'U': '55557', 'V': '55552', 'W': '55775', 'T': '72222', '1': '26227', '2': '71747', '3': '71717', '4': '55711', '5': '74717', ' ': '00000'}
 
-def place(m, fn, pos, yaw=0, s=1.0, **k):
-    a = len(m.B); fn(m, **k); R = euler(yaw); o = V(*pos)
-    for i in range(a, len(m.B)): b = m.B[i]; m.B[i] = (o+R@b[0]*s, R@b[1], tuple(x*s for x in b[2]), *b[3:])
+def h2(i, j, s=0): h = (np.asarray(i).astype(np.int64)*374761393+np.asarray(j).astype(np.int64)*668265263+s*987643) & 0xffffffff; h = ((h ^ (h >> 13))*1274126177) & 0xffffffff; return ((h ^ (h >> 16)) & 0xffff)/65535
 
-def noise(x, z, s=0): return .5*sin(x*.13+s)+.5*sin(z*.11+s*2.1)+.35*sin((x+z)*.21+s*.7)
-
-def terrain(m, bed, ground, trim, dirt, cliff, moss, drip, seed, wall=(26, 44), slab=6.5):
-    r = m.rnd; m.joint('Ground', (0, 0, 0), amp=0); m.joint('Cliffs', (0, 0, 0), amp=0); m.part = 'Ground'
-    for i in range(6):                                      # sea floor under the lane
-        for k in range(16): m.box(((i-2.5)*9.6, -9+r.uniform(-.5, .5)+abs(i-2.5)*.9, -(k+.5)*LEN/16), (9.7, 2, LEN/16+.1), r.choice(bed), style=PLATE, j=.05)
-    def height(x, z): return 1.4+max(0, round((x-36)/11+noise(x, z, seed)*.9))*1.5 if x > 36 else 1.4
-    m.height = lambda x, z: height(abs(x), z)
-    nz = round(LEN/slab); dz = LEN/nz
-    for sx in (-1, 1):
-        m.part = 'Ground'
-        for k in range(nz):
-            z = -(k+.5)*dz; e = LANE+2.2*noise(sx*9, z, seed)+r.uniform(-.8, .8); x = e; first = True
-            while x < BANK+4:
-                w = r.uniform(5, 8.5); h = height(x+w/2, z)
-                m.box((sx*(x+w/2), h-.7, z), (w+.05, 1.4, dz+.05), r.choice(ground), style=PLATE, j=.05)
-                m.box((sx*(x+w/2+.25), h-3.6, z), (w-.5, 4.6, dz-.1), r.choice(dirt))
-                if first:                                   # crumbly bank edge
-                    for q in range(3):
-                        zz = z+(q-1)*dz/3; m.box((sx*(e-.25), h-.45+r.uniform(-.1, .2), zz), (1.6+r.random(), 1.1, dz/3+.05), r.choice(trim)); m.box((sx*(e+.3), h-2.4-r.random(), zz), (1.5, 3+2*r.random(), dz/3*r.uniform(.7, 1)), r.choice(dirt))
-                        if r.random() < .5: m.box((sx*(e-1.6-r.random()*2), -5+r.random()*3, zz), (r.uniform(2, 4), r.uniform(4, 8), r.uniform(2, 3.5)), r.choice(dirt), yaw=r.uniform(-15, 15))
-                first = False; x += w
-            for q in range(2):                              # loose flagstones
-                if r.random() < .5: xx = r.uniform(LANE+5, BANK-6); zz = z+r.uniform(-2, 2); m.box((sx*xx, height(xx, zz)+.2, zz), (r.uniform(1.6, 3), .5, r.uniform(1.4, 2.4)), r.choice(trim), yaw=r.uniform(-12, 12))
-        # cliffs: staggered blocks in stepped tiers, mossy caps, hanging drips
-        z = 0; m.part = 'Cliffs'
-        while z > -LEN+1:
-            w = min(r.uniform(5.5, 9), LEN+z); zc = z-w/2; H = r.uniform(*wall)*(1+.25*noise(3, zc, seed)); y = 0; step = 0
-            while y < H:
-                h = r.uniform(5, 9.5); d = r.uniform(-1.8, 1.8)+step
-                m.box((sx*(WALL+d), y+h/2, zc+r.uniform(-.4, .4)), (17, h+.1, w+.25), r.choice(cliff))
-                for q in range(2):
-                    if r.random() < .55: m.box((sx*(WALL+d-8.6), y+r.uniform(1, h-1), zc+r.uniform(-w/3, w/3)), (r.uniform(.8, 2.2), r.uniform(1.5, 4), r.uniform(1.5, 4)), r.choice(cliff))
-                if r.random() < .22:                        # ledge with greenery
-                    m.box((sx*(WALL+d-9.4), y+h, zc), (4.4, .9, w*.8), r.choice(moss)); [m.box((sx*(WALL+d-11.3), y+h-.6-q*.0-r.random(), zc+(q-1)*w*.24), (.8, r.uniform(1, 3), w*.18), r.choice(moss)) for q in range(3)]
-                y += h; step += r.uniform(.2, 1.3)
-            m.box((sx*(WALL+step-.6), H+1.6+max(0, y-H), zc), (19.5, 2.4, w+.3), r.choice(moss), style=PLATE)
-            for q in range(4):
-                l = r.uniform(1.5, 6.5); m.box((sx*(WALL+step-10.2), y+1.4-l/2, zc+(q-1.5)*w/4), (1.1, l, w/4.4), r.choice(drip))
-            z -= w
-    m.part = 'Body'
-
-def scatter(m, fn, n, x0=LANE+5, x1=BANK-7, avoid=(), s=(.8, 1.3), **k):
-    for _ in range(n):
-        for _ in range(30):
-            sx = m.rnd.choice((-1, 1)); x = sx*m.rnd.uniform(x0, x1); z = -m.rnd.uniform(5, LEN-5)
-            if all(math.hypot(x-a, z-b) > c for a, b, c in avoid): break
-        else: continue
-        avoid = list(avoid)+[(x, z, 5)]; place(m, fn, (x, m.height(x, z), z), m.rnd.uniform(0, 360), m.rnd.uniform(*s), **k)
-
-# ---- shared props --------------------------------------------------------------
-def rock(m, cols=('#9aa0a8', '#7d848e')):
-    for i in range(5): m.box((m.rnd.uniform(-1.2, 1.2), .6+m.rnd.random()*.6, m.rnd.uniform(-1.2, 1.2)), (m.rnd.uniform(1.2, 2.6), m.rnd.uniform(1, 2.2), m.rnd.uniform(1.2, 2.6)), m.rnd.choice(cols), yaw=m.rnd.uniform(0, 60), roll=m.rnd.uniform(-12, 12))
-def tuft(m, cols=('#5fbf3f', '#86dc52')):
-    for i in range(8): a = i*.8; m.spike((.5*cos(a), 0, .5*sin(a)), (cos(a)*.5, 1, sin(a)*.5), m.rnd.uniform(1.2, 2.4), .55, .2, m.rnd.choice(cols))
-def crate(m, c='#b57a3e'):
-    m.box((0, 1.1, 0), (2.1, 2.1, 2.1), c)
-    for x in (-1, 1):
-        for z in (-1, 1): m.box((x, 1.1, z), (.35, 2.4, .35), '#7e4f26')
-    for y in (.1, 2.1):
-        for x in (-1, 1): m.box((x, y, 0), (.4, .35, 2.2), '#7e4f26'); m.box((0, y, x), (2.2, .35, .4), '#7e4f26')
-def barrel(m, c='#a4662f'):
-    m.loft(Loft([(0, 0, 0), (0, 1.5, 0), (0, 3, 0)], [(0, .95), (.5, 1.25), (1, .95)]), .6, lambda u, a, p: '#59616e' if abs(u-.2) < .07 or abs(u-.8) < .07 else c, aspect=.75)
-def lantern(m, h=5, glow='#ffd36b', wood='#6f4526'):
-    m.box((0, h/2, 0), (.5, h, .5), wood); m.box((.8, h-.2, 0), (2, .35, .35), wood); m.box((1.5, h-1.4, 0), (.8, 1.1, .8), (glow, True)); m.box((1.5, h-.75, 0), (1.2, .3, 1.2), '#3b3540'); m.box((1.5, h-2.05, 0), (1.1, .25, 1.1), '#3b3540')
-def buoy(m, c='#ff4a3d'):
-    m.loft(Loft([(0, -.8, 0), (0, .3, 0), (0, 1.6, 0)], [(0, 1.0), (.5, 1.5), (1, .7)]), .55, lambda u, a, p: '#ffffff' if .4 < u < .68 else c); m.box((0, 2.5, 0), (.35, 2.2, .35), '#4a5260'); m.box((0, 3.8, 0), (.8, .8, .8), ('#ffe27a', True))
-def lane_buoys(m, c):
-    for k in range(5):
-        for sx in (-1, 1): place(m, buoy, (sx*23.5, .3, -15-k*30), 0, .9, c=c)
-
-# ---- 1. SHALLOWS ----------------------------------------------------------------
-def palm(m, h=17, lean=4):
-    P = curve([(0, -.5, 0), (lean*.25, h*.4, 0), (lean, h, 0)])
-    m.loft(Loft(P, [(0, 1.15), (.15, .85), (1, .6)], transport=True), .75, lambda u, a, p: '#8a5a2e' if (u*13) % 1 < .3 else m.rnd.choice(['#b97f45', '#c98f52']), aspect=1.1)
-    t = P(1)
-    for i in range(9):
-        a = i*2*pi/9+m.rnd.uniform(-.15, .15); d = V(cos(a), 0, sin(a)); L = m.rnd.uniform(7, 9); f = curve([t, t+d*L*.4+V(0, 2, 0), t+d*L*.8+V(0, .4, 0), t+d*L-V(0, 3, 0)]); q = np.cross(d, [0, 1, 0])
-        m.rod(f, .25, .12, 7, '#4f9d34')
-        for k in range(9):
-            u = .1+k*.1
-            for s in (-1, 1): m.spike(f(u), q*s+d*.7-V(0, .35, 0), 3.2*sin(pi*(.25+u*.65)), 1.1, .2, m.rnd.choice(['#46b03a', '#6fd048', '#359a3c']), up=(0, 1, 0))
-    for i in range(3): m.ball(t+V(.9*cos(i*2.1), -.9, .9*sin(i*2.1)), .75, .45, '#6b4120')
-def shop(m, a='#ff5147', b='#ffffff', sign='#ffc928', icon=None):
-    W = ['#c58a4d', '#b3773c', '#d49b5c']
-    for i in range(7): m.box((-6+i*2, .3, 0), (1.95, .7, 9), m.rnd.choice(W), style=PLATE)
-    for i in range(7): [m.box((-6+i*2, y+.9, 3.6), (1.9, 1.75, .7), m.rnd.choice(W)) for y in np.arange(.6, 8, 1.8)]
-    for x in (-6.3, 6.3):
-        for z in (-3.6, 3.6): m.box((x, 4.8, z), (.9, 9.6, .9), '#7e4f26')
-        for q in range(4): m.box((x, 1.3+q*1.1, 0), (.6, 1.0, 6.6), m.rnd.choice(W))
-    for i in range(6): m.box((-5+i*2, 1.7, -3.4), (1.9, 2.6, .7), m.rnd.choice(W))
-    m.box((0, 3.2, -3.6), (13, .5, 2.2), '#e8b878')
-    for i in range(9):                                        # striped awning
-        for q in range(6):
-            m.box((-6.4+i*1.6, 11.1-abs(q-2)*.62-(q > 2)*(q-2)*.12, 3.4-q*2.0), (1.62, .45, 2.2), a if i % 2 else b, pitch=-17 if q > 2 else 17 if q < 2 else 0)
-        m.box((-6.4+i*1.6, 8.75, -7.4), (1.5, 1.3, .35), a if i % 2 else b); m.box((-6.4+i*1.6, 7.95, -7.4), (.9, .5, .35), a if i % 2 else b)
-    m.box((0, 13, -2.6), (8.4, 3.2, .7), '#7e4f26'); m.box((0, 13, -2.95), (7.6, 2.5, .4), sign)
-    if icon: icon(m)
-    for i in range(5): m.box((-5+i*2.4, 3.9, -3.6), (1.1, .9, 1.1), m.rnd.choice(['#27b4e8', '#ff7a4d', '#7be04f', '#ffd21f', '#c96bff']))
-def rod_icon(m):
-    m.rod([(-3, 12.2, -3.3), (0, 13.4, -3.3), (2.8, 14, -3.3)], .18, .1, 7, '#5a3014'); m.rod([(2.8, 14, -3.3), (3.1, 13, -3.3), (2.7, 12.3, -3.3), (2.3, 12.8, -3.3)], .1, .1, 6, '#2b3a55')
-def fish_icon(m):
-    for i in range(7):
+class Zone(Vox):
+    def __init__(s, name, n, title, seed, bed, top, soil, cliff, inlay, moss, drip, line='#ffffff', wall=42, sz=(-72, -60)):
+        super().__init__(name, 1.0, (-90, 90), (-9, 80), (-LEN, 0)); s.parts = ['Ground', 'Cliffs']; s.rig = {p: dict(s.rig['Body']) for p in s.parts}; s.static = True; s.r = random.Random(seed); s.sz = sz; s.used = [(sg*50, z+q, 15) for sg, z in zip((1, -1), sz) for q in (-9, 9)]; s.seed = seed; r = s.r
+        s.part = 'Ground'; c = s.reg((-90, -9, -LEN), (90, 80, 0), False); s.full = c; X, Y, Z = np.abs(c.rx), c.y, c.z; side = np.sign(c.rx); sx = X*side
+        s.hm = lambda x, z: 2+np.maximum(0, np.floor((np.abs(x)-38)/9+(noise(x, 0*z, z, .07, seed)-.5)*3.4))*1.0
+        x2, z2 = c.rx[:, :1], c.z[:, :1]; edge = LANE+np.floor((noise(x2, 0*z2, np.floor(z2/3)*3, .13, seed+1)-.5)*7)
+        H = s.hm(np.floor(x2/3)*3+1.5, np.floor(z2/3)*3+1.5); bank = (X > edge) & (X < 76)
+        s.put(c, (Y < -7) & (X < 76), s.mixc(bed, .12, seed)); s.put(c, (Y < -5) & (X > 20) & (X < edge+2) & (noise(x2, 0*z2, z2, .2, 3) > .45), s.mixc(bed, .3, seed+3))
+        rows = s.mixc(soil, .2, seed+5); s.put(c, bank & (Y < H), rows)
+        tp = s.mixc(top, .085, seed+2); under = 1+np.floor(h2(np.floor(sx/2), np.floor(Z/2), seed)*2.6); s.put(c, bank & (Y < H) & (Y > H-np.where(X < edge+2, under+1, 1.2)), tp)
+        for sg in (1, -1):                                              # overhanging lip along the water
+            s.put(c, (side == sg) & (X > edge-1.2) & (X <= edge) & (Y < 2) & (Y > 1-np.floor(h2(np.floor(Z/2), sg, seed)*3)), tp)
+        # cliffs: big square columns at different depths, with inlaid patches
+        s.part = 'Cliffs'; k = np.floor(Z/6); lv = np.floor((Y+20+np.floor(h2(k, side, 7)*8))/9); dep = np.floor(h2(k, lv+side*50, seed)*4)-np.floor(h2(np.floor(Z/2), np.floor(Y/6)+side*9, seed+1)*1.6); top_ = wall+np.floor((noise(np.sign(x2)*9, 0*z2, np.floor(z2/6)*6, .06, seed+4)-.5)*26); s.top = lambda x, z: int(wall+math.floor((float(noise(math.copysign(9, x), 0, math.floor(z/6)*6, .06, seed+4))-.5)*26))
+        face = WALL+dep+np.floor(np.maximum(Y, 0)/16); body = (X > face) & (Y < top_)
+        cl = s.mixc(cliff, .1, seed+6); shade = np.array([s.C(q) for q in cliff]); il = np.array([s.C(q) for q in inlay]); bi = np.floor(h2(np.floor((Z+np.floor(Y/5)*3)/7), np.floor(Y/5)+side*31, seed+8)*99).astype(int)
+        s.put(c, body, cl); s.put(c, body & ((bi < 9) | (bi % 5 == 0)), np.where(bi < 9, il[bi % len(il)], shade[bi % len(shade)]))
+        ms = s.mixc(moss, .14, seed+9); dl = 2+np.floor(h2(np.floor(Z/2), side, seed+10)*7)*(h2(np.floor(Z/5), side, 5) > .3)
+        s.put(c, (X > face-2.2) & (Y < top_+2) & (Y > top_-1), ms); s.put(c, (X > face-2.2) & (X < face+1) & (Y < top_) & (Y > top_-dl), ms)
+        for sg in (1, -1):                                              # ledges with dripping grass, at two heights
+            for q in range(9):
+                z0 = -r.randint(4, LEN-16); w = r.randint(8, 16); y0 = r.randint(8, wall-14); d2 = 1+np.floor(h2(np.floor(Z/2), 3+q, seed)*6); m_ = (side == sg) & (Z > z0-w) & (Z < z0) & (X > face-3.2) & (X < face+2); s.put(c, m_ & (Y > y0) & (Y < y0+1.9), ms); s.put(c, m_ & (X < face-1.2) & (Y < y0+1) & (Y > y0-d2), ms)
+            for q in range(7):                                          # vines
+                z0 = -r.randint(3, LEN-4); L = r.randint(10, 26); s.put(c, (side == sg) & (np.abs(Z-z0) < 1) & (X > face-1.1) & (X < face+1) & (Y < top_) & (Y > top_-L), ms); [s.put(c, (side == sg) & (np.abs(Z-z0-(-1)**j) < 1) & (X > face-2.1) & (X < face+1) & (np.abs(Y-top_+j*4) < 1.1), ms) for j in range(1, L//4)]
+        dp = s.C(drip, True)
+        for sg in (1, -1): s.put(c, (side == sg) & (h2(np.floor(Z/2), np.floor(Y/2)+sg, seed+12) > .9965) & (X > face-1) & (X < face+1) & (Y > 5) & (Y < top_-3), dp)
+        s.part = 'Ground'
+        # neon distance lines from bank to bank, resting on striped floats
+        ln, a, b = s.C(line, True), s.C('#ff4636'), s.C('#ffffff')
+        for z in (-30, -75, -120):
+            s.box((-LANE-4, -1, z-1), (LANE+4, 0, z+1), lambda c: np.where(np.floor((c.rx+90)/4) % 2 == 0, a, b), m=False); s.box((-LANE-4, 0, z-1), (LANE+4, 1, z+1), ln, m=False)
+            for sg in (1, -1): s.box((sg*(LANE+4), -4, z-2), (sg*(LANE+7), 7, z+2), a, m=False); s.box((sg*(LANE+4), 7, z-2), (sg*(LANE+7), 9, z+2), ln, m=False); s.box((sg*(LANE+4), 3, z-2), (sg*(LANE+7), 5, z+2), b, m=False)
+        s.sign(n, title, s.C(moss[0]), ln)
+    def g(s, x, z): return int(s.hm(math.floor(x/3)*3+1.5, math.floor(z/3)*3+1.5))
+    def sign(s, n, title, frame, neon):
+        s.part = 'Cliffs'; wd, bg, tx = s.C('#4a2616'), s.C('#7a4326'), s.C('#ffffff'); lines = [f'AREA {n}', *title]; W = max(len(l) for l in lines)*4+7; Hh = len(lines)*7+5; y0 = 14
+        for sg in (1, -1):
+            zc = s.sz[0] if sg > 0 else s.sz[1]; f = 66; B = lambda a, b, y1, y2, x1, x2, col: s.box((sg*x1, y1, a), (sg*x2, y2, b), col, m=False)
+            B(zc-W/2-2, zc+W/2+2, y0-2, y0+Hh+2, f, 76, frame); B(zc-W/2, zc+W/2, y0, y0+Hh, f-1, 76, wd); B(zc-W/2+1, zc+W/2-1, y0+1, y0+Hh-1, f-1, f+1, bg); B(zc-W/2-2, zc+W/2+2, y0+Hh+2, y0+Hh+4, f-1, 76, neon)
+            for q in (-W/2-2, W/2): B(zc+q, zc+q+2, y0+Hh+4, y0+Hh+6, f-1, f+1, frame)
+            for li, l in enumerate(lines):
+                w = len(l)*4-1; yt = y0+Hh-3-li*7
+                for ci, ch in enumerate(l):
+                    for ry, d in enumerate(G5[ch]):
+                        for bx in range(3):
+                            if int(d) >> (2-bx) & 1: u = -w/2+ci*4+bx; a = math.floor(zc+(u if sg > 0 else -u-1)); B(a, a+1, yt-ry-1, yt-ry, f-2, f, tx)
+        s.part = 'Ground'
+    def scatter(s, fn, n, x0=LANE+6, x1=62, gap=9, top=False):
+        k = 0
+        for _ in range(n*40):
+            if k >= n: break
+            x = s.r.choice((-1, 1))*s.r.uniform(*((78, 84) if top else (x0, x1))); z = -s.r.uniform(8, LEN-8)
+            if all(math.hypot(x-a, z-b) > max(gap, c) for a, b, c in s.used) and not (not top and abs(x) > 56 and -95 < z < -20 and False): s.used.append((x, z, gap)); fn(round(x), s.top(x, z)+1 if top else s.g(x, z)-1, round(z)); k += 1
+    def bx(s, x, y, z, w, h, d, col, **k): a, b, y = math.floor(x-w/2), math.floor(z-d/2), math.floor(y); s.box((a, y, b), (a+w, y+h, b+d), col, m=False, **k)
+    def blob(s, x, y, z, r, cols, e=2.3, **k): s.ell((x, y, z), r, s.mixc(cols, .3, s.r.randint(0, 99)), e=e, m=False, **k)
+    def pole(s, pts, r, col, **k): s.tube(pts, r, col, m=False, **k)
+    def tree(s, x, y, z, h=14, tr=('#8a4a1c', '#b0672a'), lf=('#1fae32', '#3bdc4a', '#8cf23c'), fruit=None, R=6):
+        s.pole([(x, y-1, z), (x+1, y+h*.5, z), (x, y+h, z)], prof((0, 2.4), (.3, 1.5), (1, 1.4)), s.mixc(tr, .4, 1))
+        for a, b, c, q in ((0, h, 0, R), (R*.7, h-2, 1, R*.6), (-R*.6, h-1, -2, R*.65), (1, h+R*.6, 0, R*.65)): s.blob(x+a, y+b, z+c, (q, q*.62, q), lf)
         for q in range(5):
-            x, y = (i-3)*.5, (q-2)*.45
-            if (x/1.7)**2+(y/1.0)**2 < 1: m.box((x-.3, 13+y, -3.25), (.5, .46, .35), '#2568c4')
-    for q in range(3): m.box((1.7+q*.35, 13, -3.25), (.36, .5+q*.6, .35), '#2568c4')
-    m.box((-1.4, 13.2, -3.45), (.3, .3, .2), '#ffffff')
-def lighthouse(m):
-    m.loft(Loft([(0, 0, 0), (0, 14, 0), (0, 30, 0)], [(0, 5.4), (.5, 4.0), (1, 3.2)]), 1.5, lambda u, a, p: '#e83a34' if int(u*6) % 2 else '#fff8ec', thick=1.0)
-    for i in range(20): a = i/20*2*pi; m.box((6.2*cos(a), .8, 6.2*sin(a)), (2.1, 1.8, 1.6), m.rnd.choice(['#9aa0a8', '#7d848e']), yaw=90-math.degrees(a)); m.box((4.4*cos(a), 30.4, 4.4*sin(a)), (1.5, .8, 1.8), '#3a4354', yaw=90-math.degrees(a)); m.box((4.9*cos(a), 31.6, 4.9*sin(a)), (.25, 1.8, .25), '#3a4354'); m.box((4.9*cos(a), 32.5, 4.9*sin(a)), (1.6, .25, .3), '#ffc928', yaw=90-math.degrees(a))
-    m.loft(Loft([(0, 30.8, 0), (0, 35, 0)], [(0, 2.4), (1, 2.4)]), 1.2, lambda u, a, p: ('#ffe98a', True))
-    for i in range(8): a = i*pi/4; m.box((2.7*cos(a), 33, 2.7*sin(a)), (.4, 4.6, .4), '#3a4354')
-    m.loft(Loft([(0, 35, 0), (0, 37, 0), (0, 40, 0)], [(0, 3.9), (.5, 2.2), (1, .3)]), .9, '#d8302f'); m.box((0, 40.8, 0), (.6, 2, .6), '#ffc928')
-    m.box((0, 2.6, -5.2), (2.8, 5, .8), '#7e4f26'); m.box((0, 5.4, -5.1), (3.4, .7, 1.1), '#ffc928')
-    for y in (12, 20): m.box((0, y, -4.6+y*.03), (1.6, 2.2, .8), '#2b5fa8'); m.box((0, y-1.4, -4.8+y*.03), (2.2, .4, 1), '#ffc928')
-def umbrella(m, a='#27b4e8', b='#ffffff'):
-    m.bar((0, 0, 0), (.6, 7.6, 0), .3, .3, '#f3e6c8'); 
-    for i in range(12):
-        t = i/12*2*pi; d = V(cos(t), 0, sin(t))
-        for k in range(3): r = .8+k*1.25; m.add(V(.6, 7.7-.22*(k+.3)**2, 0)+d*r, np.column_stack([np.cross([0, 1, 0], d), norm(V(0, 1, 0)+d*.25*k), np.cross(np.cross([0, 1, 0], d), norm(V(0, 1, 0)+d*.25*k))]), (.55*r+.25, .28, 1.4), a if i % 2 else b)
-    for i in range(5): m.box((-2.6, .75, 2.4-i*1.05), (2.3, .35, .95), a if i % 2 else b); 
-    for i in range(3): m.box((-2.6, 1.2+i*.75, 2.9+i*.55), (2.3, .3, .95), a if i % 2 else b, pitch=-55)
-    for x in (-3.6, -1.6): m.box((x, .4, 2), (.25, .8, .25), '#b3773c'); m.box((x, .4, -1.8), (.25, .8, .25), '#b3773c')
-def sandcastle(m):
-    S = ['#f3cf7a', '#e8bd5e', '#ffdf95']
-    for x in (-4, 4):
-        for z in (-4, 4):
-            m.loft(Loft([(x, 0, z), (x, 7, z)], [(0, 2.0), (1, 1.6)]), .8, lambda u, a, p: m.rnd.choice(S))
-            for i in range(8): a = i*pi/4; m.box((x+1.6*cos(a), 7.4, z+1.6*sin(a)), (.8, 1.1, .8), S[i % 2], yaw=-math.degrees(a)) if i % 2 else None
-            m.loft(Loft([(x, 7, z), (x, 10, z)], [(0, 1.6), (1, .1)]), .6, '#ff7a4d' if x*z > 0 else '#27b4e8'); m.box((x, 10.8, z), (.2, 2, .2), '#7e4f26'); m.box((x+.7, 11.4, z), (1.3, .8, .15), '#ffd21f')
-    for s in (-1, 1):
-        for i in range(6): 
-            for y in range(4): m.box((-2.5+i, .6+y*1.15, s*4), (1.02, 1.17, 1.3), m.rnd.choice(S)); m.box((s*4, .6+y*1.15, -2.5+i), (1.3, 1.17, 1.02), m.rnd.choice(S))
-            if i % 2: m.box((-2.5+i, 5, s*4), (.9, .8, 1.3), S[2]); m.box((s*4, 5, -2.5+i), (1.3, .8, .9), S[2])
-    for y in range(9): r = 2.5-y*.17; m.box((0, .7+y*1.25, 0), (2*r, 1.27, 2*r), S[y % 3]);
-    m.loft(Loft([(0, 11.5, 0), (0, 15.5, 0)], [(0, 2.1), (1, .1)]), .65, '#ff5f8f'); m.box((0, 1.5, -4.7), (2.2, 3, .5), '#6b4120')
-def pier(m):
-    for i in range(24):
-        m.box((0, 2.4, -i*1.55), (6, .5, 1.45), m.rnd.choice(['#b3773c', '#c58a4d', '#a4662f']), roll=m.rnd.uniform(-1, 1))
-        if i % 5 == 0:
-            for s in (-1, 1): m.box((s*3, -1.5, -i*1.55), (.9, 10.5, .9), '#7e4f26'); m.box((s*3, 3.9, -i*1.55), (1.1, .4, 1.1), '#ffffff')
-        if i % 5 and i < 21: 
-            for s in (-1, 1): m.box((s*3, 3.1-.25*sin((i % 5)/5*pi), -i*1.55), (.25, .25, 1.6), '#e2c48c')
+            a = q*1.26+x; px, pz = x+R*.72*cos(a), z+R*.72*sin(a); L = s.r.randint(3, 7); s.bx(round(px), y+h-L-1, round(pz), 1, L, 1, s.C(lf[1]))
+            if fruit: s.bx(round(px), y+h-L-3, round(pz), 2, 2, 2, s.C(fruit, True))
+    def rock(s, x, y, z, cols=('#8d97b5', '#aeb8d2', '#6c7598')): r = s.r; [s.blob(x+r.uniform(-2, 2), y+r.uniform(.5, 2), z+r.uniform(-2, 2), (r.uniform(2, 3.6), r.uniform(1.6, 3.4), r.uniform(2, 3.6)), cols, 4) for _ in range(3)]
+    def lamp(s, x, y, z, glow='#ffc84a', wood='#7a4326', h=9): d = -1 if x > 0 else 1; w = s.C(wood); s.bx(x, y-1, z, 1, h+1, 1, w); s.box((min(x-.5, x-.5+d*4), y+h-1, z-.5), (max(x+.5, x+.5+d*4), y+h, z+.5), w, m=False); s.bx(x+d*3, y+h-5, z, 3, 3, 3, s.C(glow, True)); s.bx(x+d*3, y+h-2, z, 3, 1, 3, w); s.bx(x+d*3, y+h-6, z, 3, 1, 3, w)
+    def crate(s, x, y, z, k=4): a, b = s.C('#c98a45'), s.C('#8a4f22'); s.box((x-k/2, y-1, z-k/2), (x+k/2, y+k, z+k/2), lambda c: np.where(((np.abs(c.rx-x) > k/2-1).astype(int)+(np.abs(c.z-z) > k/2-1)+(np.abs(c.y-y-k/2) > k/2-1)) >= 2, b, a), m=False)
+    def shop(s, x, z, a, b, sign, icon, key):
+        """open-fronted stall facing the lane"""
+        sg = 1 if x > 0 else -1; y = s.g(x, z); s.used = s.used+[(x, z, 16)]; w1, w2, w3 = s.C('#c98a45'), s.C('#8a4f22'), s.C('#e0a860'); A, B = s.C(a), s.C(b)
+        def P(d0, d1, y0, y1, z0, z1, col): s.box((x-sg*d0, y0, z+z0), (x-sg*d1, y1, z+z1), col, m=False)
+        P(-7, 8, -3, y+1, -11, 11, lambda c: np.where(np.floor(c.z/2) % 3 == 0, w3, w1)); P(-7, -5, y, y+14, -10, 10, lambda c: np.where(np.floor(c.y/2) % 2 == 0, w1, w3))
+        for q in (-10, 8): P(-7, 4, y, y+6, q, q+2, lambda c: np.where(np.floor(c.y/2) % 2 == 0, w1, w3)); P(3, 5, y, y+13, q, q+2, w2); P(-7, -5, y, y+16, q, q+2, w2)
+        P(2, 5, y+1, y+5, -10, 10, lambda c: np.where(np.floor(c.z/2) % 2 == 0, w1, w2)); P(1, 6, y+5, y+6, -10, 10, w3)
+        for t in range(16): P(-8+t, -7+t, y+16-t*.35//1, y+18-t*.35//1, -12, 12, lambda c: np.where(np.floor((c.z-z+12)/4) % 2 == 0, A, B))
+        P(7, 8, y+9, y+12, -12, 12, lambda c: np.where((np.floor((c.z-z+12)/4) % 2 == 0), A, B)); P(7, 8, y+8, y+9, -12, 12, lambda c: np.where(np.floor(c.z-z+12) % 4 % 3 == 0, 0, np.where(np.floor((c.z-z+12)/4) % 2 == 0, A, B)))
+        P(1, 3, y+14, y+30, -9, 9, w2); P(3, 4, y+16, y+29, -8, 8, s.C(sign)); P(1, 4, y+30, y+32, -9, 9, s.C('#ffffff', True))
+        for j, row in enumerate(icon):
+            for i, ch in enumerate(row):
+                if ch != '.': q = i-len(row)/2; q = q if sg > 0 else -q-1; P(4, 5, y+27-j, y+28-j, math.floor(q), math.floor(q)+1, s.C(key[ch]))
+        for i, c_ in enumerate(('#ff3d6e', '#29c4ff', '#8cf23c', '#ffd400')): P(3, 5, y+6, y+8, -8+i*4, -6+i*4, s.C(c_))
+        for q in (-10, 8): P(5, 7, y+6, y+9, q, q+2, s.C('#ffc84a', True)); P(4, 7, y+9, y+10, q, q+2, w2)
+
+ROD = ['.........bb', '........b.l', '.......b..l', '......b...l', '.....b....l', '....b..rr.l', '...b..rwr.l', '..bb..rrrrh', '.bbb...rr..', 'bb.........']
+FISH = ['.....oo....', 'o...oooo...', 'oo.ooooooo.', 'ooooooookwo', '.ooyyyoooo.', 'oo.yyyyyo..', 'o...yyy....']
+
+# ------------------------------------------------------------------ 1
 def shallows():
-    m = Model('Zone1_Shallows', 101); S = ['#ffd267', '#f8c552', '#ffdb80']
-    terrain(m, ['#f0dc9a', '#e6cf86', '#f7e7b0'], S, ['#fff0bd', '#ffe39a', '#f3cf7a'], ['#d9a349', '#c98f3c', '#e0b05a'], ['#d8a15e', '#c98d4b', '#e4b273', '#bd7f42'], ['#5fc043', '#7fd84f', '#49a83c'], ['#5fc043', '#8be05a', '#d8a15e'], 1, wall=(20, 34))
-    place(m, lighthouse, (-50, 4, -112), 60); place(m, shop, (44, 3.4, -34), 62, 1.15, icon=rod_icon); place(m, shop, (-46, 3.4, -36), -62, 1.15, a='#27b4e8', sign='#fff1c9', icon=fish_icon)
-    place(m, sandcastle, (47, 3.6, -84), 20, 1.15); place(m, pier, (-30, 0, -78), -90, .8)
-    av = [(-50, -112, 13), (44, -34, 14), (-46, -36, 14), (47, -84, 12), (-33, -78, 6)]
-    for x, z in ((34, -8), (-35, -10), (37, -62), (-41, -66), (57, -104), (36, -124), (-35, -138), (56, -58), (-58, -84), (58, -140), (-58, -14)): place(m, palm, (x, m.height(x, z), z), m.rnd.uniform(0, 360), m.rnd.uniform(.85, 1.2)); av.append((x, z, 5))
-    for i, (x, z) in enumerate(((35, -98), (-36, -96), (38, -138), (36, -110))): place(m, umbrella, (x, m.height(x, z), z), i*50, 1, a=['#27b4e8', '#ff5f8f', '#ffb52e', '#46c464'][i]); av.append((x, z, 6))
-    scatter(m, crate, 7, avoid=av); scatter(m, tuft, 24, avoid=av); scatter(m, rock, 12, avoid=av, cols=('#e4b273', '#c98d4b')); lane_buoys(m, '#ff4a3d'); return m
+    s = Zone('Zone1_Shallows', 1, ['SHALLOWS'], 11, ['#f2cf7a', '#ffe19a', '#e8b85c'], ['#ffc94a', '#ffd96b', '#ffb52e', '#ffe69a'], ['#d98a35', '#b9651f', '#e8a048'], ['#a8481c', '#c25a22', '#8a3816', '#d97a35'], ['#c9b4ff', '#ffd08a', '#e8a860'], ['#2fbf2a', '#58de2e', '#9cf53a'], '#ffe14a')
+    a, b = s.C('#ff9a1f'), s.C('#ffd21f'); s.box((-LANE-2, -9, -16), (LANE+2, 2, 0), lambda c: np.where((np.floor(c.rx/6)+np.floor(c.z/5)) % 2 == 0, a, b), m=False); s.box((-LANE-2, 2, -16), (LANE+2, 3, -15), s.C('#ffffff', True), m=False)
+    s.shop(46, -36, '#ff3b3b', '#ffffff', '#ffd21f', ROD, dict(b='#7a4326', l='#ffffff', r='#ff3b3b', w='#ffffff', h='#5b6684')); s.shop(-46, -30, '#1fa8ff', '#ffffff', '#ff8a2b', FISH, dict(o='#1f6fe8', y='#ffffff', k='#17131f', w='#ffffff')); s.used += [(0, 0, 0)]
+    # lighthouse
+    x, z = -50, -92; y = s.g(x, z); rd, wh = s.C('#ff3030'), s.C('#ffffff'); s.used.append((x, z, 14)); s.blob(x, y, z, (12, 5, 12), ['#8d97b5', '#aeb8d2', '#6c7598'], 4)
+    s.pole([(x, y, z), (x, y+20, z), (x, y+40, z)], prof((0, 7.4), (.5, 5.6), (1, 4.6)), lambda c: np.where(np.floor(c.y/7) % 2 == 0, rd, wh), up=(0, 0, 1)); s.bx(x, y+40, z, 16, 2, 16, s.C('#3d4c7a')); s.bx(x, y+42, z, 8, 8, 8, s.C('#ffe14a', True)); [s.bx(x+i, y+42, z+j, 2, 8, 2, s.C('#3d4c7a')) for i in (-4, 4) for j in (-4, 4)]; [s.bx(x, y+50+i*2, z, 14-i*4, 2, 14-i*4, rd) for i in range(4)]
+    [s.box((x+4.5, y+5+i*12, z-1), (x+8, y+9+i*12, z+2), s.C('#29c4ff', True), m=False, only=True) for i in range(3)]
+    def palm(x, y, z):
+        h = s.r.randint(15, 22); L = s.r.choice((-4, 4)); s.pole([(x, y-1, z), (x+L*.2, y+h*.5, z), (x+L, y+h, z)], prof((0, 2.3), (.2, 1.5), (1, 1.2)), lambda c: np.where(np.floor(c.y/2) % 2 == 0, s.C('#b0672a'), s.C('#d6893c')))
+        for i in range(8):
+            t = i*pi/4+.2; dx, dz = math.cos(t), math.sin(t); R = 9; s.pole([(x+L, y+h, z), (x+L+dx*R*.45, y+h+2.5, z+dz*R*.45), (x+L+dx*R*.85, y+h-.5, z+dz*R*.85), (x+L+dx*R, y+h-5, z+dz*R)], prof((0, 1), (.4, 2.0), (1, .8)), s.mixc(['#1fa82c', '#3fd63a', '#8cf23c'], .35, i))
+        for i in (-1, 1): s.bx(x+L+i*2, y+h-3, z+i, 2, 2, 2, s.C('#7a3f1a'))
+    s.scatter(palm, 11, gap=13)
+    def umbrella(x, y, z):
+        A, B = s.C(s.r.choice(['#ff3b6e', '#1fa8ff', '#ff8a1f'])), s.C('#ffffff'); s.bx(x, y-1, z, 1, 11, 1, B); [s.put(c, (np.hypot(c.rx-x, c.z-z) < 6.5-i*1.9) & (c.y > y+8+i) & (c.y < y+9+i), np.where(np.floor((np.arctan2(c.z-z, c.rx-x)+pi)/(pi/4)) % 2 == 0, A, B)) for i in range(4) for c in [s.reg((x-8, y+7, z-8), (x+8, y+14, z+8), False)]]; s.bx(x+4, y-1, z, 3, 2, 7, A); s.bx(x+4, y, z+3, 3, 3, 1, B)
+    s.scatter(umbrella, 6, gap=12)
+    def castle(x, y, z): c1, c2 = s.C('#ffb84a'), s.C('#f29a2a'); s.bx(x, y-1, z, 9, 4, 9, c1); [(s.bx(x+i, y-1, z+j, 3, 8, 3, c1), s.bx(x+i, y+7, z+j, 1, 2, 1, c2)) for i in (-4, 4) for j in (-4, 4)]; s.bx(x, y+3, z, 5, 5, 5, c1); s.bx(x, y+8, z, 1, 4, 1, c2); s.box((x+.5, y+10, z-.5), (x+3.5, y+12, z+.5), s.C('#ff3b3b'), m=False)
+    s.scatter(castle, 3, gap=11); s.scatter(lambda x, y, z: s.rock(x, y, z), 7); s.scatter(lambda x, y, z: s.crate(x, y, z), 5, gap=6)
+    def star(x, y, z): q = s.C('#ff5a3c'); s.bx(x, y-1, z, 5, 2, 1, q); s.bx(x, y-1, z, 1, 2, 5, q)
+    s.scatter(star, 8, gap=5); s.scatter(lambda x, y, z: s.tree(x, y, z, 9, R=5), 13, gap=9, top=True)
+    for z in (-60, -106):                                                       # docks
+        for sg in (1, -1): s.box((sg*13, 1, z-3), (sg*34, 2, z+3), lambda c: np.where(np.floor((c.rx+90)/2) % 2 == 0, s.C('#c98a45'), s.C('#e0a860')), m=False); [s.bx(sg*q, -8, z+e, 2, 12, 2, s.C('#8a4f22')) for q in (14, 23) for e in (-3, 3)]; s.bx(sg*14, 4, z-3, 2, 2, 2, s.C('#ffc84a', True))
+    return s.finish()
 
-# ---- 2. CORAL REEF ----------------------------------------------------------------
-CORAL = ['#ff5f8f', '#ff8a4d', '#ffc23d', '#b26bff', '#46e0c0', '#ff9ad5', '#ff4f6d']
-def branch(m, c=None, h=7):
-    c = c or m.rnd.choice(CORAL)
-    def grow(p, d, l, r, n):
-        q = p+d*l; m.bar(p-d*r*.5, q, r*2, r*2, mix(c, '#ffffff', .12*(3-n)), up=(.2, .1, 1))
-        if n == 0: m.box(q, np.ones(3)*r*2.6, mix(c, '#ffffff', .55)); return
-        for _ in range(3 if n > 1 else 2): grow(q, norm(d+V(m.rnd.uniform(-.8, .8), .25, m.rnd.uniform(-.8, .8))), l*.72, r*.74, n-1)
-    grow(V(0, 0, 0), V(0, 1, 0), h*.32, .8, 3)
-def table(m, c=None):
-    c = c or m.rnd.choice(CORAL); m.loft(Loft([(0, 0, 0), (0, 4, 0)], [(0, 1.1), (1, .8)]), .7, mix(c, '#5a2a6a', .4))
-    for y, r in ((4.2, 5), (5.9, 3.4), (7.2, 2)): 
-        n = int(r*4.4)
-        for i in range(n): a = i/n*2*pi; [m.box((q*cos(a), y+.35*(q/r), q*sin(a)), (2*pi*q/n*1.15+.1, .7, r/3.1), mix(c, '#ffffff', .5 if q > r*.8 else .1), yaw=90-math.degrees(a)) for q in (r*.35, r*.65, r*.93)]
-def tubes(m, c=None):
-    c = c or m.rnd.choice(CORAL)
-    for i in range(6): a = i*1.1; h = m.rnd.uniform(3, 8); b = V(1.2*cos(a), 0, 1.2*sin(a)); m.loft(Loft([b, b+V(cos(a)*h*.15, h, sin(a)*h*.15)], [(0, .6), (.8, .85), (1, 1.0)]), .6, lambda u, an, p: '#3a1030' if u >= 1 else mix(c, '#ffffff', u*.35), aspect=1.4)
-def brain(m, c=None):
-    c = c or m.rnd.choice(CORAL); m.ball((0, 1, 0), (3.2, 2.6, 3.2), .75, lambda u, a, p: None if p[1] < 0 else mix(c, '#4a1a4a', .45) if (int(p[0]*1.3+20)+int(sin(p[2]*1.4)*1.6+20)) % 3 == 0 else c)
-def anemone(m, c=None):
-    c = c or m.rnd.choice(CORAL); m.ball((0, .5, 0), (1.7, .9, 1.7), .6, mix(c, '#4a1a4a', .3))
-    for i in range(22): a = i*2.4; r = .33*math.sqrt(i); b = V(r*cos(a), .9, r*sin(a)); t = b+V(cos(a)*r*.7, 2.8, sin(a)*r*.7); m.rod([b, (b+t)/2+V(.2*sin(a), 0, .2), t], .26, .18, 3, c); m.box(t, np.ones(3)*.6, mix(c, '#ffffff', .6))
-def clam(m):
-    for up in (0, 1):
-        for i in range(11):
-            t = (i-5)/5; a = t*1.15; d = V(sin(a), 0, -cos(a)); R = 7.5*(1-.06*(i % 2))
-            f = curve([(0, .6+up*.8, 3), V(0, .3+up*4.2, 3)+d*R*.55, V(0, 1.6+up*7.6, 3)+d*R*(.98 if not up else .72)])
-            for k in range(7): u = (k+.5)/7; q = f(u); w = 1.0+u*1.15; m.add(q, frame(f(u+.07)-f(u-.07), (0, 1, 0)), (w, R/7*1.35, .9), mix('#7a4fd0' if i % 2 else '#9a70f0', '#e9dcff', u*u))
-    for i in range(9): a = (i-4)*.27; m.box((5*sin(a), 1.6+.3*(i % 2), 3-5*cos(a)), (1.7, 1.2, 1.6), '#ff7ab8', yaw=-math.degrees(a))
-    m.ball((0, 3.1, -.5), 1.8, .55, lambda u, a, p: ('#fff6e8', True) if m.rnd.random() < .85 else ('#ffd9ec', True))
-def arch(m):
-    P = curve([(-46, 0, 0), (-41, 20, 1), (-25, 33, -1), (0, 38, 0), (25, 33, 1), (41, 20, -1), (46, 0, 0)]); L = Loft(P, [(0, 7), (.25, 4.6), (.5, 3.6), (.75, 4.6), (1, 7)], up=(0, 0, 1))
-    m.loft(L, 2.0, lambda u, a, p: m.rnd.choice(['#e8739a', '#d65f8c', '#f08fb0', '#c9548a']), thick=1.6, lift=.35)
-    for i in range(48):
-        u = .05+.9*i/48; p, n, *_ = L.at(u, m.rnd.uniform(0, 360)); c = m.rnd.choice(CORAL)
-        if n[1] > .2: 
-            for q in range(4): d = norm(n+V(m.rnd.uniform(-.6, .6), .3, m.rnd.uniform(-.6, .6))); m.rod([p-n*.3, p+d*1.6, p+d*2.6+V(0, .8, 0)], .45, .28, 3, c); m.box(p+d*2.6+V(0, 1, 0), np.ones(3)*.8, mix(c, '#ffffff', .5))
-        else: l = m.rnd.uniform(3, 8); [m.box(p-V(0, .8+k*1.1, 0), (.8, 1.05, .8), '#46e0c0' if k % 2 else '#27b09a') for k in range(int(l))]; m.box(p-V(0, 1+int(l)*1.1, 0), (1.2, 1.2, 1.2), ('#ffd9f2', True))
+# ------------------------------------------------------------------ 2
 def coral_reef():
-    m = Model('Zone2_CoralReef', 102)
-    terrain(m, ['#8fe0d2', '#79d2c6', '#a8ecdc'], ['#ffb7a3', '#ffa892', '#ffc6b3'], ['#ffe0d2', '#ffd0bd', '#ff8fa8'], ['#d9728c', '#c95f80', '#e88a9c'], ['#5b7fd6', '#4a6cc4', '#6f94e6', '#4460ae'], ['#ff7ab0', '#ff97c4', '#f0619c'], ['#ff7ab0', '#b26bff', '#46e0c0', '#ffb0d4'], 2, wall=(22, 38))
-    place(m, arch, (0, 0, -92)); place(m, clam, (-43, 3, -44), -70, 1.35); av = [(-43, -44, 14), (-44, -92, 12), (44, -92, 12)]
-    for x, z, y in ((43, -40, 25), (-47, -128, 80)): place(m, table, (x, m.height(x, z)-.3, z), y, 2.1); av.append((x, z, 12))
-    for f, n, s in ((branch, 16, (1, 1.9)), (tubes, 10, (.9, 1.5)), (brain, 9, (.8, 1.4)), (table, 6, (.8, 1.2)), (anemone, 12, (.8, 1.3))): scatter(m, f, n, avoid=av, s=s)
-    scatter(m, tuft, 16, avoid=av, cols=('#46e0c0', '#ff9ad5')); lane_buoys(m, '#ff5f8f'); return m
+    s = Zone('Zone2_CoralReef', 2, ['CORAL', 'REEF'], 22, ['#ffb3c8', '#ffd0d8', '#f58fb8'], ['#ff9ec4', '#ffb8d2', '#ff7fb4', '#ffd3a8'], ['#c2459a', '#a02f8a', '#dd62ac'], ['#8a2fb8', '#a23fd0', '#6e22a0', '#c052dc'], ['#ff8ac8', '#5fe0ff', '#ffb84a'], ['#10c9a4', '#2ff0c0', '#9cffd8'], '#ff5cf0', sz=(-46, -46))
+    CC = [('#ff2f6e', '#ff5a9a', '#ff8ab8'), ('#ff8a1f', '#ffb52e', '#ffe14a'), ('#8f3bff', '#b56bff', '#ff5cf0'), ('#12b8e8', '#4adfff', '#2affe0')]
+    def branch(x, y, z, S=1.0):
+        a, b, g = s.r.choice(CC); h = s.r.randint(8, 14)*S; s.pole([(x, y-1, z), (x, y+h*.5, z), (x+1, y+h, z)], prof((0, 2.4*S), (1, 1.3)), s.mixc([a, b], .3, 2)); s.bx(round(x+1), int(y+h), round(z), 3, 2, 3, s.C(g, True))
+        for i in range(5): t = i*1.26+x; r = (4+i % 3)*S; y0 = y+h*(.25+.12*i); e = (x+r*math.cos(t), y0+4*S, z+r*math.sin(t)*.9); s.pole([(x, y0, z), (e[0]*.75+x*.25, y0+1, e[2]*.75+z*.25), e], 1.25*S**.5, s.C(b)); s.bx(round(e[0]), int(e[1]), round(e[2]), 2, 3, 2, s.C(g, True) if i % 2 else s.C(a))
+    def brain(x, y, z): a, b, _ = s.r.choice(CC); R = s.r.uniform(3.5, 6); s.ell((x, y+R*.3, z), (R, R*.8, R), lambda c: np.where(np.sin(c.rx*1.3+2*np.sin(c.z*.6))+np.sin(c.y*1.5) > 0, s.C(a), s.C(b)), m=False)
+    def tubes(x, y, z): a, b, g = s.r.choice(CC); [(s.bx(x+i, y-1, z+j, 3, h, 3, s.C(a)), s.bx(x+i, y-1+h, z+j, 3, 1, 3, s.C(b)), s.box((x+i-.5, y-2+h, z+j-.5), (x+i+.5, y+h, z+j+.5), s.C(g, True), m=False)) for i, j, h in ((0, 0, 11), (4, 1, 7), (-3, 3, 8), (1, -4, 5))]
+    def fan(x, y, z): a, b, g = s.r.choice(CC); c = s.reg((x-8, y-1, z-1), (x+8, y+15, z+1), False); d = np.hypot((c.rx-x), (c.y-y)*.9); t = np.arctan2(c.rx-x, c.y-y); s.put(c, (d < 11) & (np.abs(t) < 1.15) & (np.abs(c.z-z) < 1), np.where(d > 9.5, s.C(g, True), np.where((np.abs(np.sin(t*7)) < .35) | (np.floor(d) % 4 == 0), s.C(b), s.C(a))))
+    def clam(x, y, z):
+        a, b = s.C('#7a4be0'), s.C('#b08aff'); st = lambda c: np.where(np.floor(c.rx/2) % 2 == 0, a, b); s.ell((x, y+1, z), (8, 3.4, 6), st, m=False); s.ell((x, y+7, z+5), (8, 6.5, 2.4), st, m=False); s.ell((x, y+3.6, z-.5), (6.4, 1.6, 4.6), s.C('#ff8ac8'), m=False); s.ell((x, y+6, z-1), (2.8, 2.8, 2.8), s.C('#fff0ff', True), m=False)
+    # coral arch over the lane
+    s.used += [(41, -88, 12), (-41, -88, 12)]; pk = s.mixc(['#ff4f8e', '#ff7ab0', '#e02f8a', '#ff9a4a'], .13, 4); s.pole([(-42, -2, -88), (-36, 20, -88), (-15, 35, -88), (15, 36, -88), (36, 20, -88), (42, -2, -88)], prof((0, 7.5), (.3, 5), (.5, 4.2), (.7, 5), (1, 7.5)), pk, up=(0, 0, 1))
+    for i in range(9): u = -28+i*7; yy = 33-(abs(u)/30)**2*15; L = 3+(i*5) % 7; s.bx(u, int(yy-L-1), -88, 2, L, 2, s.C('#10c9a4')); s.bx(u, int(yy-L-3), -88, 2, 2, 2, s.C(['#ff5cf0', '#ffe14a', '#4adfff'][i % 3], True)); s.bx(u+2, int(yy+3), -89+i % 3, 2, 4+i % 3, 2, s.C(CC[i % 4][0])); s.bx(u+2, int(yy+7+i % 3), -89+i % 3, 2, 2, 2, s.C(CC[i % 4][2], True))
+    s.scatter(clam, 4, gap=16); s.scatter(lambda x, y, z: branch(x, y, z, 1.5), 6, gap=16); s.scatter(branch, 9, gap=11); s.scatter(tubes, 8, gap=9); s.scatter(brain, 8, gap=9); s.scatter(fan, 7, gap=10); s.scatter(lambda x, y, z: branch(x, y, z, 1.3), 9, gap=14, top=True)
+    for i in range(8): x, z = s.r.uniform(-20, 20), -s.r.uniform(8, 142); s.blob(x, -6, z, (4, 3, 4), s.r.choice(CC)[:2]); s.bx(round(x), -5, round(z), 2, 8, 2, s.C(CC[i % 4][0])); s.bx(round(x), 3, round(z), 2, 2, 2, s.C(CC[i % 4][2], True))
+    return s.finish()
 
-# ---- 3. KELP FOREST ----------------------------------------------------------------
-def kelp(m, h=34, lean=3):
-    f = curve([(0, -1, 0), (m.rnd.uniform(-lean, lean), h*.35, m.rnd.uniform(-lean, lean)), (m.rnd.uniform(-lean, lean), h*.7, m.rnd.uniform(-lean, lean)), (m.rnd.uniform(-lean, lean)*2, h, m.rnd.uniform(-lean, lean))])
-    m.rod(f, .8, .3, int(h/2.2), lambda t: '#6d8f2c' if int(t*30) % 2 else '#7fa437'); n = int(h/1.9)
-    for i in range(n):
-        t = (i+1)/n; a = i*2.2; d = V(cos(a), .25-.5*(1-t), sin(a)); c = m.rnd.choice(['#3fa04a', '#5cc254', '#2f8a4a', '#8fd05a']); L = 6.5*(1.05-.45*t); p = f(t)
-        m.box(p+V(cos(a), 0, sin(a))*.8, np.ones(3)*1.0, '#c9c04a'); q = V(-sin(a), .9, cos(a)); [m.spike(p+V(0, o*.7, 0), V(cos(a+o), .55-.75*o, sin(a+o)), L*(1.15-.2*o), 2.5, .35, mix(c, '#d8f07a', .22*o), up=(-sin(a+o), .8, cos(a+o))) for o in (0, 1.1, 2.4)]
-def shroom(m, c='#37d6a8'):
-    m.loft(Loft([(0, 0, 0), (.3, 3, 0)], [(0, .7), (1, .5)]), .6, '#e6e2c0')
-    for y, r in ((3.0, 2.6), (3.8, 1.9), (4.5, 1.0)): n = int(r*5); [m.box((.3+r*.6*cos(i/n*2*pi), y, r*.6*sin(i/n*2*pi)), (2*pi*r*.6/n*1.7, .9, r*.85), (c, True) if i % 3 == 0 else mix(c, '#0f5a3f', .35), yaw=90-i/n*360) for i in range(n)]
-def bigtree(m, h=46):
-    m.loft(Loft([(0, -1, 0), (1.5, h*.45, 1), (0, h, 0)], [(0, 6), (.12, 3.8), (.7, 2.8), (1, 2.2)]), 1.7, lambda u, a, p: '#3fa04a' if m.rnd.random() < .16 else m.rnd.choice(['#6b5a34', '#5a4a2b', '#7a6a3e']), thick=1.3, aspect=1.6)
-    for i in range(6): a = i*pi/3; m.loft(Loft([(3*cos(a), 3, 3*sin(a)), (7*cos(a), 1.2, 7*sin(a)), (10*cos(a), -1, 10*sin(a))], [(0, 1.8), (1, .5)]), 1.2, '#5a4a2b')
-    for k in range(7):
-        a = k*.9; c = V(9*cos(a), h-3+3*sin(k*2.3), 9*sin(a)) if k < 6 else V(0, h+4, 0)
-        for i in range(26): b = i*2.4; r = 1.25*math.sqrt(i); m.box(c+V(r*cos(b), 1.6-(r/6.4)**2*3.4+m.rnd.random(), r*sin(b)), (3, 1.7, 3), m.rnd.choice(['#2f8a4a', '#3fa04a', '#5cc254', '#267a45']), yaw=m.rnd.uniform(0, 90))
-        for i in range(6): b = i*1.05; l = m.rnd.uniform(4, 11); m.spike(c+V(5.4*cos(b), -.4, 5.4*sin(b)), (0, -1, 0), l, 1.3, .35, m.rnd.choice(['#5cc254', '#8fd05a']))
-def hut(m):
-    W = ['#9a6a3a', '#8a5a2e', '#ae7c48']
-    for i in range(9): m.box((-8+i*2, 0, 0), (1.95, .7, 15), m.rnd.choice(W))
-    for x in (-8, 8):
-        for z in (-6.5, 6.5): m.box((x, -5, z), (.9, 11, .9), '#5a3a1e'); m.box((x, 1.8, z), (.7, 3.4, .7), '#5a3a1e')
-    for i in range(9): m.box((-8+i*2, 2.2, -7), (.3, 2, .3), '#5a3a1e')
-    m.box((0, 3.1, -7), (17, .35, .5), W[2])
-    for y in range(6):
-        for i in range(5): 
-            if not (1 <= i <= 1 and y < 4): m.box((-4+i*2, .9+y*1.2, -2.5), (2, 1.18, .7), m.rnd.choice(W))
-            m.box((-4+i*2, .9+y*1.2, 5), (2, 1.18, .7), m.rnd.choice(W)); m.box((5, .9+y*1.2, -1.75+i*1.5), (.7, 1.18, 1.5), m.rnd.choice(W)); m.box((-5, .9+y*1.2, -1.75+i*1.5), (.7, 1.18, 1.5), m.rnd.choice(W))
-    m.box((2, 4.4, -2.9), (2.4, 2, .4), ('#ffd36b', True)); m.box((2, 3.2, -3), (3, .4, .7), '#5a3a1e')
-    for s in (-1, 1):
-        for r in range(6):
-            for i in range(8): m.box((s*(.9+r*1.15), 12-r*.95, -5+i*1.75), (1.6, .5, 1.85), m.rnd.choice(['#3fa04a', '#2f8a4a', '#5cc254']), roll=-s*39)
-    m.box((0, 12.4, 1), (1.1, .8, 14.6), '#5a3a1e')
-def bridge(m, w=88):
-    n = 46
-    for i in range(n+1):
-        t = i/n; x = (t-.5)*w; y = -6*sin(pi*t); m.box((x, y, 0), (1.5, .4, 4.4), m.rnd.choice(['#9a6a3a', '#8a5a2e', '#ae7c48']), roll=math.degrees(math.atan(-6*pi*cos(pi*t)/w)))
-        for s in (-1, 1): m.box((x, y+2.6, s*2.2), (w/n*1.05, .28, .28), '#d9c07a', roll=math.degrees(math.atan(-6*pi*cos(pi*t)/w)));  m.box((x, y+1.3, s*2.2), (.2, 2.6, .2), '#d9c07a') if i % 3 == 0 else None
-        if i % 8 == 4: m.box((x, y-1.2, 2.2), (.9, 1.2, .9), ('#ffd36b', True)); m.box((x, y-.5, 2.2), (1.2, .3, 1.2), '#3b3540')
+# ------------------------------------------------------------------ 3
 def kelp_forest():
-    m = Model('Zone3_KelpForest', 103)
-    terrain(m, ['#2f7a5a', '#286b50', '#3a8a66'], ['#4fa84a', '#5cb852', '#439a46'], ['#a6b86a', '#8fd05a', '#92a65a'], ['#5a5a3a', '#6b6a42', '#4c4e34'], ['#3f6e62', '#356055', '#4c7f70', '#2d5249'], ['#4fb84a', '#66cc55', '#3a9a44'], ['#4fb84a', '#8fe05a', '#2f8a4a'], 3, wall=(30, 50))
-    place(m, bigtree, (-48, 3, -62), 0, 1.0); place(m, bigtree, (50, 3, -70), 90, .95); place(m, bridge, (0, 24, -66), 2); place(m, hut, (43, 11, -36), 70, 1.0)
-    av = [(-48, -62, 13), (50, -70, 13), (43, -36, 15)]
-    for i in range(24):
-        sx = -1 if i % 2 else 1; x = sx*m.rnd.uniform(29, 60); z = -5-i*5.4; 
-        if all(math.hypot(x-a, z-b) > c for a, b, c in av): place(m, kelp, (x, m.height(x, z), z), 0, m.rnd.uniform(.8, 1.15), h=m.rnd.uniform(24, 40)); av.append((x, z, 4))
-    for z in (-56,): [place(m, kelp, (sx*m.rnd.uniform(15, 20), -8, z+sx*5), 0, .8, h=26) for sx in (-1, 1)]
-    scatter(m, shroom, 14, avoid=av, s=(.8, 1.7)); scatter(m, rock, 14, avoid=av, cols=('#5a7a5a', '#4a6a50', '#5cb852')); scatter(m, tuft, 26, avoid=av); scatter(m, lantern, 8, avoid=av, s=(1.1, 1.4)); lane_buoys(m, '#ffb52e'); return m
+    s = Zone('Zone3_KelpForest', 3, ['KELP', 'FOREST'], 33, ['#5a8f3a', '#74a845', '#3f7a35'], ['#2fbf2a', '#4ad62e', '#8cf23c', '#1fa035'], ['#7a4a22', '#5f3618', '#96602c'], ['#6b3f1d', '#83501f', '#532e14', '#a0692e'], ['#7fae3a', '#c9a45a', '#4a8f6a'], ['#17b54a', '#3bdc4a', '#b8ff3c'], '#c8ff3c', wall=46, sz=(-114, -48))
+    kp = s.mixc(['#0f8f3a', '#1fbf4a', '#6fe03a'], .3, 1)
+    def kelp(x, y, z, h=None):
+        h = h or s.r.randint(20, 36); f = curve([(x, y-1, z), (x+3, y+h*.33, z+1), (x-2, y+h*.66, z-1), (x+1, y+h, z)]); s.pole(f, prof((0, 1.7), (1, 1)), s.C('#0f8f3a'))
+        for i in range(2, int(h/3.4)): p = f(i*3.4/h); d = (-1)**i; q = (i//2 % 2)*2-1; s.pole([p, (p[0]+d*4, p[1]+2, p[2]+q*1.5), (p[0]+d*7, p[1]+4.5, p[2]+q*2)], prof((0, 1), (.5, 1.7), (1, .8)), kp); 
+        p = f(1.0); s.bx(round(p[0]), int(p[1]), round(p[2]), 2, 3, 2, s.C('#c8ff3c', True))
+    def big(x, z):
+        y = s.g(x, z); s.used = s.used+[(x, z, 20)]; tr = s.mixc(['#7a4322', '#96582a', '#5f3318'], .25, 3); s.pole([(x, y-2, z), (x-2, y+15, z+2), (x+2, y+30, z)], prof((0, 7), (.25, 4.2), (1, 3.6)), tr, up=(0, 0, 1))
+        for i in range(6): t = i*pi/3; s.pole([(x, y+5, z), (x+7*math.cos(t), y+2, z+7*math.sin(t)), (x+11*math.cos(t), y-1, z+11*math.sin(t))], prof((0, 3), (1, 1.4)), tr)
+        lf = ['#12a03c', '#2fce3a', '#8cf23c']
+        for i in range(6): t = i*pi/3+.4; X, Z = x+2+12*math.cos(t), z+12*math.sin(t); s.pole([(x+1, y+24, z), (x+7*math.cos(t), y+29, z+7*math.sin(t)), (X, y+31, Z)], 1.8, tr); s.blob(X, y+33, Z, (8, 5, 8), lf); L = 6+i % 3*3; s.bx(round(X), y+30-L, round(Z), 1, L, 1, s.C('#1fa035')); s.bx(round(X), y+27-L, round(Z), 3, 3, 3, s.C('#ffd23c', True))
+        s.blob(x+2, y+37, z, (12, 7, 12), lf)
+        # hut on a ring deck
+        w1, w2 = s.C('#c98a45'), s.C('#8a4f22'); c = s.reg((x-11, y+14, z-11), (x+11, y+16, z+11), False); s.put(c, (np.hypot(c.rx-x, c.z-z) < 10) & (c.y > y+14) & (c.y < y+16), np.where(np.floor(c.rx/2) % 2 == 0, w1, w2)); s.box((x-7, y+16, z-7), (x+7, y+23, z+7), lambda c: np.where(np.floor(c.y) % 3 == 0, w2, w1), m=False); [s.box((x-9+i*2, y+23+i*2, z-9+i*2), (x+9-i*2, y+25+i*2, z+9-i*2), s.C('#ff8a1f') if i % 2 else s.C('#e0621a'), m=False) for i in range(3)]
+        for sg in (1, -1): s.box((x+sg*6, y+18, z-2), (x+sg*7.5, y+21, z+2), s.C('#ffd23c', True), m=False)
+    big(48, -66); big(-48, -96)
+    def shroom(x, y, z): h = s.r.randint(5, 10); c1 = s.r.choice([('#ff3b3b', '#ff6a4a'), ('#b03bff', '#d07aff'), ('#12b8a0', '#3be8c8')]); s.pole([(x, y-1, z), (x, y+h, z)], prof((0, 2), (1, 1.4)), s.C('#ffe8c0')); s.ell((x, y+h, z), (5.4, 3.4, 5.4), lambda c: np.where(c.y < y+h-1, s.C('#ffe8c0'), np.where(h2(np.floor(c.rx/2), np.floor(c.z/2), 3) > .8, s.C('#ffffff'), s.C(c1[0]))), m=False); s.cut(lambda c: (c.y < y+h-2) & (np.hypot(c.rx-x, c.z-z) > 2.2) & (np.hypot(c.rx-x, c.z-z) < 6) & (c.y > y+h-4), False, (x-7, y, z-7), (x+7, y+h+5, z+7))
+    s.scatter(kelp, 12, gap=12); s.scatter(shroom, 9, gap=9); s.scatter(lambda x, y, z: s.tree(x, y, z, 13, fruit='#ffd23c'), 6, gap=13); s.scatter(lambda x, y, z: s.rock(x, y, z, ('#5f8a4a', '#7fae5a', '#4a6f3c')), 7); s.scatter(lambda x, y, z: s.lamp(x, y, z, '#c8ff3c'), 6, gap=9); s.scatter(lambda x, y, z: s.tree(x, y, z, 11, R=7), 14, gap=9, top=True)
+    for x, z in ((-21, -66), (20, -98), (-20, -112), (15, -136), (-16, -142)): kelp(x, -7, z, s.r.randint(22, 30))
+    # plank bridge between the banks
+    w1, w2 = s.C('#c98a45'), s.C('#8a4f22'); z = -84
+    for i in range(-34, 34): y = int(14-6*math.cos(i/34*1.35)+0); y = 16-int(5*math.cos(i/34*1.5)); s.box((i, y, z-3), (i+1, y+1, z+3), w1 if i % 3 else w2, m=False); [(s.box((i, y+4, z+e), (i+1, y+6, z+e+1), w2, m=False), i % 6 == 0 and s.box((i, y, z+e), (i+1, y+5, z+e+1), w2, m=False)) for e in (-4, 3)]
+    for sg in (1, -1): s.box((sg*33, -4, z-4), (sg*37, 22, z+4), lambda c: np.where(np.floor(c.y/2) % 2 == 0, w1, w2), m=False); s.box((sg*33, 22, z-4), (sg*37, 24, z+4), s.C('#ffd23c', True), m=False)
+    return s.finish()
 
-# ---- 4. DEEP BLUE ------------------------------------------------------------------
-def crystal(m, c=None, n=6):
-    c = c or m.rnd.choice(['#35d8ff', '#6a7bff', '#c05cff', '#4affd8'])
-    for i in range(n):
-        a = i*2.3; d = norm(V(cos(a)*.45*(i > 0), 1, sin(a)*.45*(i > 0))); h = (8 if i == 0 else m.rnd.uniform(3, 6)); w = 1.7 if i == 0 else m.rnd.uniform(.8, 1.3); b = V(cos(a), 0, sin(a))*(i > 0)*1.3; cc = mix(c, '#ffffff', m.rnd.random()*.35)
-        m.bar(b, b+d*h*.75, w, w, (cc, True) if i % 2 == 0 else cc, up=(1, 0, 1)); m.spike(b+d*h*.74, d, h*.3, w, w, (mix(cc, '#ffffff', .4), True), up=(1, 0, 1), shape=TAPER)
-def jelly(m, c='#c07bff'):
-    for y, r in ((0, 3), (1, 2.7), (1.9, 1.9), (2.5, .9)): n = max(5, int(r*4.5)); [m.box((r*.62*cos(i/n*2*pi), y, r*.62*sin(i/n*2*pi)), (2*pi*r*.62/n*1.6, 1.05, r*.8), (mix(c, '#ffffff', .15*(i % 3)), True), yaw=90-i/n*360) for i in range(n)]
-    for i in range(8): a = i*pi/4; f = curve([(2*cos(a), 0, 2*sin(a)), (2.4*cos(a+.3), -3, 2.4*sin(a+.3)), (1.6*cos(a), -6-(i % 3), 1.6*sin(a))]); m.rod(f, .28, .12, 6, (mix(c, '#7df0ff', .5), True))
-def ribs(m):
-    B = ['#e9e4d2', '#d8d1ba', '#f6f2e4']; S = lambda t: V(3*sin(t*5), 37-7*(2*t-1)**2, 40-80*t)
-    m.loft(Loft(S, [(0, 1.6), (.5, 2.4), (1, 1.3)]), 1.6, lambda u, a, p: m.rnd.choice(B))
-    for i in range(16): p = S((i+.5)/16); m.box(p+V(0, 2.6, 0), (1.0, 3.0, 1.6), B[2], pitch=-20); m.box(p, (4.6, 3.4, 2.4), B[0])
-    for i in range(8):
-        t = .1+i*.105; p = S(t); w = 44*(1-.35*(2*t-1)**2)
-        for s in (-1, 1): m.loft(Loft([p, p+V(s*w*.62, -1.5, -2), V(s*w, p[1]*.55, p[2]-3), V(s*w*.86, 1, p[2]-2)], [(0, 1.5), (.5, 1.4), (1, .7)], up=(0, 0, 1)), 1.45, lambda u, a, p: m.rnd.choice(B), aspect=1.5)
-def skullw(m):
-    B = ['#e9e4d2', '#d8d1ba', '#f6f2e4']
-    L = Loft([(0, 5, 8), (0, 7, 0), (0, 4.6, -10), (0, 2.4, -19)], [(0, 4), (.3, 6.6), (.6, 3.6), (1, .9)], [(0, 3), (.3, 5.2), (.6, 2.4), (1, .7)]); m.loft(L, 1.4, lambda u, a, p: None if .22 < u < .4 and (-8 < a < 42 or 138 < a < 188) else m.rnd.choice(B))
-    m.ball((0, 6.5, 0), (5, 3.8, 5), 1.6, lambda u, a, p: ('#35d8ff', True) if abs(p[0]) > 3 else '#151a3a')
-    for s in (-1, 1): m.loft(Loft([(s*5.6, 3, 4), (s*6, .6, -5), (s*2, .2, -17)], [(0, 1.5), (1, .7)]), 1.1, lambda u, a, p: m.rnd.choice(B)); [m.spike((s*(4.9-k*.42), 3.9-k*.28, -3-k*1.7), (0, -1, 0), 2.2, .9, .8, B[2]) for k in range(8)]
-def bell(m):
-    m.loft(Loft([(0, 1.5, 0), (0, 6, 0), (0, 10.5, 0), (0, 12.6, 0)], [(0, 4.6), (.35, 4.9), (.75, 3.9), (1, 1.4)]), 1.15, lambda u, a, p: '#c98a1c' if int(u*7) % 3 == 0 else m.rnd.choice(['#ffc928', '#f2b51c']))
-    for a in range(0, 360, 90):
-        d = V(cos(math.radians(a)), 0, sin(math.radians(a))); c = d*4.8+V(0, 6.2, 0); q = np.cross(d, [0, 1, 0])
-        for i in range(12): t = i*pi/6; m.add(c+d*.3+q*2*cos(t)+V(0, 2*sin(t), 0), frame(d, (0, 1, 0)), (1.0, 1.0, 1.0), '#8a5a14')
-        m.add(c, frame(d, (0, 1, 0)), (3, .8, 3), ('#8df3ff', True))
-    for i in range(14): m.box((0, 13.6+i*1.5, 0), (.5+.5*(i % 2), 1.7, 1-.5*(i % 2)), '#8f9aa8')
-    for a in range(45, 360, 90): m.box((4.6*cos(math.radians(a)), .8, 4.6*sin(math.radians(a))), (1.3, 3, 1.3), '#59616e')
+# ------------------------------------------------------------------ 4
 def deep_blue():
-    m = Model('Zone4_DeepBlue', 104)
-    terrain(m, ['#16245c', '#1b2c6c', '#121d4c'], ['#2c3f94', '#3449a6', '#263784'], ['#4a7cf0', '#35b8ff', '#5a6fd8'], ['#1d2760', '#17204f', '#253175'], ['#232f7a', '#1b2563', '#2d3b92', '#3a2c86'], ['#3f58d0', '#4a7cf0', '#5a48c8'], ['#35b8ff', '#5a48c8', '#4a5fd8', '#7a5cf0'], 4, wall=(32, 52))
-    place(m, ribs, (0, 0, -70)); place(m, skullw, (-44, 3, -22), 118, 1.15); place(m, bell, (44, 4, -128), 20, 1.25)
-    av = [(-44, -22, 15), (44, -128, 11)]+[(s*38, -30-i*9, 6) for i in range(9) for s in (-1, 1)]
-    for x, z, s in ((46, -18, 2.4), (-52, -130, 2.6), (55, -72, 2.2), (-56, -66, 2.0)): place(m, crystal, (x, m.height(x, z)-.4, z), 0, s, n=9); av.append((x, z, 9))
-    scatter(m, crystal, 30, avoid=av, s=(.7, 1.5)); scatter(m, rock, 16, avoid=av, cols=('#2c3f94', '#3a2c86', '#1d2760')); scatter(m, tuft, 18, avoid=av, cols=('#35d8ff', '#7a5cf0'))
-    for i in range(26): sx = m.rnd.choice((-1, 1)); place(m, crystal, (sx*68.5, m.rnd.uniform(8, 34), -m.rnd.uniform(4, 146)), 0, m.rnd.uniform(.7, 1.3), n=4)
-    for i in range(9): place(m, jelly, (m.rnd.choice((-1, 1))*m.rnd.uniform(18, 56), m.rnd.uniform(16, 32), -10-i*16), 0, m.rnd.uniform(.8, 1.5), c=m.rnd.choice(['#c07bff', '#5ab8ff', '#ff7ad8']))
-    lane_buoys(m, '#35b8ff'); return m
+    s = Zone('Zone4_DeepBlue', 4, ['DEEP', 'BLUE'], 44, ['#1c2f8f', '#2540b0', '#14226e'], ['#2f55e0', '#3f74ff', '#2440b8', '#4a9aff'], ['#1f2a80', '#161f66', '#2c3a9c'], ['#1c2470', '#28329a', '#141a56', '#3a46b8'], ['#6a3fe0', '#2f8fd0', '#4a5cff'], ['#12a8d8', '#2fd8f0', '#7affea'], '#2affe0', wall=48, sz=(-30, -128))
+    def crystal(x, y, z, S=1.0):
+        a, b = s.r.choice([('#19c8ff', '#7af4ff'), ('#a43bff', '#d88aff'), ('#2affc0', '#b0ffe8')]); gl = s.C(a, True); mid, lt = s.C(a), s.C(b); s.blob(x, y, z, (4*S, 2, 4*S), ['#28329a', '#3a46b8'], 3)
+        for i in range(5): t = i*1.3+x; L = (6+s.r.random()*7)*S*(1.5 if i == 0 else 1); d = (.12 if i == 0 else .55); p = [(x+q*L*d*math.cos(t), y-1+q*L, z+q*L*d*math.sin(t)) for q in (0, .5, 1)]; s.pole(p, prof((0, 1.9*S), (.7, 1.7*S), (1, .8)), lambda c: np.where(c.u > .72, gl, np.where(np.floor((c.y+c.rx)/2) % 4 == 0, lt, mid)), e=3)
+    def jelly(x, y, z):
+        h = s.r.randint(14, 22); a, b = s.r.choice([('#ff5cf0', '#c23bff'), ('#2affe0', '#1f9fe8'), ('#5a7bff', '#3a3bf0')]); A, B = s.C(a, True), s.C(b); s.ell((x, y+h, z), (6, 5, 6), lambda c: np.where((c.y < y+h-1) | (h2(np.floor(c.rx/2), np.floor(c.z/2)+np.floor(c.y/2)*7, 4) > .8), A, B), m=False); s.cut(lambda c: (c.y < y+h-2) & (c.y > y+h-6) & (np.hypot(c.rx-x, c.z-z) < 7), False, (x-8, y, z-8), (x+8, y+h+6, z+8))
+        for i in range(6): t = i*pi/3; X, Z = round(x+3.4*math.cos(t)), round(z+3.4*math.sin(t)); L = h-3 if i % 2 == 0 else s.r.randint(5, 9); s.pole([(X, y+h-2, Z), (X+1.4*math.cos(t), y+h-2-L*.5, Z+1.4*math.sin(t)), (X, y+h-1-L-(i % 2 == 0)*2, Z)], .9, B if i % 2 else A)
+    def ribs():
+        bn = s.mixc(['#ffffff', '#dfe8ff', '#b8c8f5'], .3, 1)
+        for i, z in enumerate((-60, -70, -80, -90, -100)): W = 37-abs(i-1.5)*1.2; H = 38-abs(i-1.5)*3; s.pole([(-W, -2, z), (-W-1, H*.5, z), (-W*.6, H*.9, z), (0, H, z), (W*.6, H*.9, z), (W+1, H*.5, z), (W, -2, z)], prof((0, 3.2), (.5, 2), (1, 3.2)), bn, up=(0, 0, 1), N=140); s.bx(0, int(H)-1, z, 6, 5, 6, bn); s.bx(0, int(H)+4, z, 2, 4, 3, bn)
+        s.pole([(0, 35, -52), (0, 38, -75), (0, 32, -108)], 2.2, bn)
+        s.used += [(q, z, 9) for q in (37, -37) for z in (-60, -70, -80, -90, -100)]
+    def skull():
+        z = -124; bn = s.mixc(['#ffffff', '#dfe8ff', '#b8c8f5'], .2, 2); y = s.g(48, z); x = 48; s.used.append((x, z, 18)); s.ell((x, y+9, z), (11, 11, 12), bn, e=2.8, m=False); s.box((x-20, y+1, z-7), (x-8, y+9, z+7), bn, m=False); s.box((x-20, y-1, z-6), (x-6, y+1, z+6), s.C('#141a56'), m=False); s.box((x-19, y-4, z-7), (x-4, y-1, z+7), bn, m=False)
+        for e in (1, -1): s.ell((x-8, y+12, z+e*8), (4.6, 4, 4.6), s.C('#0a0d2c'), m=False, only=True); s.ell((x-9, y+12, z+e*9), (3, 3, 3), s.C('#2affe0', True), m=False)
+        for q in range(5): s.box((x-20+q*3, y-1, z-8), (x-18+q*3, y+3, z-6), s.C('#ffffff'), m=False); s.box((x-20+q*3, y-1, z+6), (x-18+q*3, y+3, z+8), s.C('#ffffff'), m=False)
+    def vent(x, y, z): s.pole([(x, y-1, z), (x, y+5, z), (x, y+9, z)], prof((0, 5), (1, 2.4)), s.mixc(['#28329a', '#1c2470'], .4, 2), up=(0, 0, 1)); s.box((x-1, y+7, z-1), (x+1, y+12, z+1), s.C('#ff7a1f', True), m=False)
+    ribs(); skull(); s.scatter(jelly, 9, gap=14); s.scatter(lambda x, y, z: crystal(x, y, z, 1.5), 6, gap=13); s.scatter(crystal, 13, gap=8); s.scatter(vent, 6, gap=9); s.scatter(lambda x, y, z: s.rock(x, y, z, ('#28329a', '#3a46b8', '#1c2470')), 8); s.scatter(lambda x, y, z: crystal(x, y, z, 1.7), 12, gap=11, top=True)
+    for i, (x, z) in enumerate(((-21, -66), (20, -86), (-19, -98), (19, -112), (-19, -132), (12, -142))): crystal(x, -6, z, 1.5)
+    return s.finish()
 
-# ---- 5. SHIPWRECK GRAVEYARD ----------------------------------------------------------
-WD = ['#6e4a36', '#5c3c2c', '#80583f', '#4e3326']
-def hull(m, L=46, cut=.62, holes=5):
-    H = Loft([(0, 4, -L*.55), (0, .5, -L*.3), (0, 0, L*.1), (0, 1.5, L*.45)], [(0, .5), (.25, 6), (.6, 7.4), (1, 5.6)], [(0, 5), (.25, 7.5), (.6, 8), (1, 8.6)], e=2.5); hs = [(m.rnd.uniform(.2, .8), m.rnd.uniform(-60, 20), m.rnd.uniform(.05, .09)) for _ in range(holes)]
-    def c(u, a, p):
-        aa = a if a < 90 else 180-a
-        if aa > 14 or u > cut+m.rnd.random()*.05: return None
-        for hu, ha, r in hs:
-            if math.hypot(u-hu, (aa-ha)/300) < r*.75: return None
-        return '#c9a24a' if 6 < aa <= 14 else ('#3fae8f' if m.rnd.random() < .06 else WD[(int(p[1]*.9+30)) % 4])
-    m.loft(H, 1.7, c, thick=1.0, aspect=2.4, cap=False)
-    for i in range(10): u = .06+i*cut/10; w = H.W(u); [m.loft(Loft([H.P(u)+V(s*w*.92, 2, 0), H.P(u)+V(s*w*.86, -H.H(u)*.6, 0), H.P(u)+V(0, -H.H(u)*.96, 0)], [(0, .5), (1, .6)], up=(0, 0, 1)), .9, WD[3], aspect=2) for s in (-1, 1)]
-    for i in range(int(L*cut/1.5)): z = -L*.5+i*1.5; u = (z/L+.55); m.box((0, H.P(u)[1]+1, z), (2*H.W(u)*.85, .5, 1.4), m.rnd.choice(WD)) if m.rnd.random() > .15 else None
-    return H
-def mast(m, h=34, sail=True, torn=.5):
-    m.loft(Loft([(0, 0, 0), (0, h, 0)], [(0, 1.0), (1, .55)]), .9, lambda u, a, p: WD[int(u*20) % 4], aspect=2)
-    for y, w in ((h*.45, 13), (h*.8, 10)): m.bar((-w, y+.5, -.9), (w, y-.5, -.9), .7, .7, WD[1])
-    if sail: m.sheet([(-9.4, h*.79, -1.2), (9.4, h*.77, -1.2)], [(-12, h*.46, -1.2), (12, h*.44, -1.2)], 17, 9, .35, lambda u, v: None if (v > .55 and m.rnd.random() < torn) or math.hypot(u-.75, v-.4) < .13 else ('#3b3550' if math.hypot((u-.42)*1.6, (v-.4)) < .16 or (abs(v-.62) < .06 and abs(u-.42) < .16) else m.rnd.choice(['#c9c2dc', '#b8b0ce', '#d8d2e8'])), bow=lambda u, v: V(0, 0, -3*sin(pi*v)*sin(pi*u)))
-    m.sheet([(-1.6, h+.5, 0), (1.6, h+.5, 0)], [(-1.9, h+2.6, 0), (1.9, h+2.6, 0)], 4, 2, .4, WD[0]); m.box((0, h+.4, 0), (3.6, .5, 3.6), WD[2])
-    for s in (-1, 1):
-        for k in range(3): m.bar((0, h*.95, 0), (s*(5+k*1.6), 0, 1+k*2), .16, .16, '#a89a78')
-def treasure(m):
-    for i in range(120): r = 3.4*math.sqrt(m.rnd.random()); a = m.rnd.random()*7; m.box((r*cos(a), .3+max(0, 2.6-r*.8)*m.rnd.uniform(.6, 1), r*sin(a)), (.95, .28, .95), m.rnd.choice(['#ffc928', '#ffe27a', '#e8a51c', '#ffd84a']), yaw=m.rnd.uniform(0, 90), roll=m.rnd.uniform(-25, 25), pitch=m.rnd.uniform(-25, 25))
-    for i, c in enumerate(['#ff3b5f', '#35d8ff', '#5dff8a', '#c05cff']): m.box((1.9*cos(i*1.7), 2.1, 1.9*sin(i*1.7)), (.9, .9, .9), (c, True), yaw=45, roll=45)
-def chest(m):
-    for y in range(3): m.box((0, .6+y*.95, 0), (5.2, .93, 3.4), WD[y]); 
-    for x in (-2.5, 0, 2.5): m.box((x, 1.5, 0), (.5, 3.1, 3.7), '#c9a24a')
-    for i in range(5): a = i*pi/5+.3; m.box((0, 3.6+1.6*sin(a)*.9, 1.9+1.5*cos(a)), (5.3, .9, 1.1), WD[i % 3], pitch=math.degrees(a)-90)
-    for i in range(26): m.box((m.rnd.uniform(-2.2, 2.2), 3.1+m.rnd.random()*.7, m.rnd.uniform(-1.4, 1.2)), (.9, .3, .9), m.rnd.choice(['#ffc928', '#ffe27a', '#e8a51c']), yaw=m.rnd.uniform(0, 90), roll=m.rnd.uniform(-20, 20))
-def anchor(m):
-    I = ['#59616e', '#4a515e', '#6b7482', '#8a5a3a']; c = lambda u, a, p: m.rnd.choice(I)
-    m.loft(Loft([(0, 0, 0), (0, 20, 0)], [(0, 1.3), (1, 1.0)]), 1.0, c, aspect=1.4); m.loft(Loft([(-6, 16.5, 0), (6, 16.5, 0)], [(0, .9), (1, .9)]), 1.0, WD[0])
-    for s in (-1, 1): m.loft(Loft([(0, .5, 0), (s*5, 1.5, 0), (s*8.6, 7, 0)], [(0, 1.4), (1, .9)], up=(0, 0, 1)), 1.0, c); m.spike((s*8, 5.8, 0), (s*.35, 1, 0), 5, 4, 1.8, I[2])
-    for i in range(14): a = i*2*pi/14; m.box((2*cos(a), 22+2*sin(a), 0), (1.1, 1.1, .9), I[2], roll=math.degrees(a))
-def skull_rock(m):
-    C = ['#8a84a8', '#7a7498', '#9b95b8', '#6c668a']
-    def c(u, a, p):
-        for s in (-1, 1):
-            if math.hypot(p[0]-s*6, (p[1]-17)*1.05) < 4.3 and p[2] < 0: return None
-        if math.hypot(p[0]*1.6, p[1]-11) < 2.6 and p[2] < 0: return None
-        return '#4fae6a' if p[1] > 25 and m.rnd.random() < .5 else m.rnd.choice(C)
-    m.ball((0, 16, 0), (14, 13, 12), 2.2, c, thick=2.2, lift=.35); m.ball((0, 16, 1), (12, 11, 9), 3, '#1b1630')
-    for s in (-1, 1): m.ball((s*6, 17, -7.4), 1.9, .9, ('#5dffb0', True)); m.box((s*6, 22, -10.4), (8.6, 2.2, 3), C[3], roll=s*14)
-    for i in range(7): m.box(((i-3)*2.9, 4.4+abs(i-3)*.25, -10+abs(i-3)*.9), (2.5, 5, 2.6), '#d8d2e8' if i % 2 else '#c4bddb'); m.box(((i-3)*2.9, -.6+abs(i-3)*.5, -9.4+abs(i-3)*.9), (2.5, 3.2, 2.6), '#c4bddb')
-    m.loft(Loft([(-12, 0, -3), (0, -1, -8), (12, 0, -3)], [(0, 3), (1, 3)]), 2.2, lambda u, a, p: m.rnd.choice(C))
-def wisp(m):
-    for i in range(6): m.box((.5*sin(i*1.3), i*1.0, .5*cos(i*1.7)), np.ones(3)*(1.6-i*.22), ('#5dffb0' if i % 2 else '#a8ffd8', True), yaw=i*30, roll=i*17)
+# ------------------------------------------------------------------ 5
 def shipwreck():
-    m = Model('Zone5_ShipwreckGraveyard', 105)
-    terrain(m, ['#3a4a5c', '#33414f', '#445668'], ['#7a6f8e', '#6e6382', '#86799c'], ['#b0a4c4', '#9a8db0', '#c9a24a'], ['#4c4460', '#403953', '#584f6e'], ['#5a5078', '#4e4569', '#6a5e8a', '#453d5e'], ['#4f8f6a', '#5fa57a', '#437a5c'], ['#4f8f6a', '#6fc08a', '#5a5078'], 5, wall=(28, 46))
-    def galleon(m):
-        a = len(m.B); hull(m, 60, .95, 6); 
-        for z, h in ((-14, 40), (8, 34)): place(m, mast, (0, 1, z), 0, 1, h=h)
-        m.box((0, 8.6, 22), (11, 6, 10), WD[0]); m.box((0, 12, 22), (12.6, .9, 11.5), '#c9a24a')
-        for x in (-3.4, 0, 3.4): m.box((x, 8.6, 27.2), (2, 2.6, .5), ('#5dffb0', True))
-        m.bar((0, 5, -31), (0, 11, -45), .9, .9, WD[1]); R = euler(0, 7, -15)
-        for i in range(a, len(m.B)): b = m.B[i]; m.B[i] = (R@b[0]+V(0, 7, 0), R@b[1], *b[2:])
-    place(m, galleon, (-46, 2, -52), 14, 1.0)
-    def bow(m):
-        a = len(m.B); hull(m, 50, .5, 3); place(m, mast, (0, 1, -8), 0, .7, h=26, sail=False); R = euler(0, 58, 0)
-        for i in range(a, len(m.B)): b = m.B[i]; m.B[i] = (R@b[0], R@b[1], *b[2:])
-    place(m, bow, (10, 0, -124), 40, .95); place(m, skull_rock, (54, 5, -84), 90, 1.15); place(m, anchor, (38, 1, -36), 55, 1.0); place(m, chest, (-36, 2.4, -112), 100, 1.5); place(m, treasure, (-43, 2.8, -118), 0, 1.7); place(m, treasure, (37, 1.6, -72), 0, 1.2)
-    av = [(-46, -30, 16), (-46, -52, 18), (-46, -75, 16), (54, -84, 19), (38, -36, 10), (-38, -114, 12), (37, -72, 7)]
-    for x, z in ((48, -14), (-54, -138), (50, -126)): place(m, mast, (x, m.height(x, z)-1, z), m.rnd.uniform(-40, 40), .85); av.append((x, z, 9))
-    scatter(m, barrel, 14, avoid=av, s=(.9, 1.3)); scatter(m, crate, 9, avoid=av, c='#80583f'); scatter(m, rock, 16, avoid=av, cols=('#6a5e8a', '#5a5078', '#86799c')); scatter(m, lantern, 12, avoid=av, s=(1.1, 1.6), glow='#5dffb0', wood='#4e3326'); scatter(m, tuft, 16, avoid=av, cols=('#4f8f6a', '#6fc08a'))
-    for i in range(12): place(m, wisp, (m.rnd.choice((-1, 1))*m.rnd.uniform(16, 58), m.rnd.uniform(6, 24), -8-i*12), 0, m.rnd.uniform(.6, 1.2))
-    lane_buoys(m, '#5dffb0'); return m
+    s = Zone('Zone5_ShipwreckGraveyard', 5, ['SHIPWRECK'], 55, ['#4a4f7a', '#5c6390', '#3a3e66'], ['#5fae7a', '#4a9a78', '#7ac98a', '#3f8478'], ['#54406e', '#443259', '#6a5288'], ['#4a3560', '#5c4478', '#3a284d', '#745696'], ['#ff8a5a', '#8a9ac0', '#a06ad0'], ['#2f9a7a', '#4ac99a', '#9affc8'], '#4dffb0', wall=44, sz=(-26, -76))
+    w = ['#9a5a2c', '#b8743a', '#7a4320', '#5f3318']; pk = s.mixc(w, .2, 1); W = [s.C(q) for q in w]; plank = lambda c: np.where(np.floor(c.y+20) % 3 == 0, W[3], np.where(np.floor((c.z+200)/7+np.floor(c.y/3)*.5) % 3 == 0, W[1], np.where(np.floor((c.z+200)/5+np.floor(c.y/3)*.7) % 4 == 0, W[2], W[0])))
+    def galleon(x, z, L=54, sg=1):
+        y = s.g(x, z)-3; s.used.append((x, z-14, 17)); s.used.append((x, z+14, 17)); s.used.append((x, z, 17)); c = s.reg((x-13, y, z-L/2-2), (x+13, y+30, z+L/2+2), False); u = (c.z-z)/(L/2); hw = 11*np.sqrt(np.clip(1-np.clip(-u-.25, 0, 1)**2*1.75, 0, 1))*np.clip(.45+(c.y-y)/14, 0, 1); hh = y+15+np.where(u > .55, 9, 0)+np.where(u < -.6, 5, 0)+np.where(np.abs(u) < .55, 0, 0); X = np.abs(c.rx-x)
+        ins = (X < hw) & (np.abs(u) < 1) & (c.y < hh) & (c.y > y); s.put(c, ins & ((X > hw-1.6) | (c.y < y+10) & (c.y > y+8) | (np.abs(u) > .95) | (c.y < y+2) | (c.y > hh-10) & (np.abs(u) > .55) & (c.y < hh-1.5)), plank); s.put(c, ins & (X > hw-1.6) & (np.floor(c.y) == np.floor(y+12)), s.C('#ffc400'))
+        hole = ((c.z-z-3)/8)**2+((c.y-y-6)/5)**2+(noise(c.rx, c.y, c.z, .5, 2)-.5)*.8 < 1; G = s.G[c.sl]; G[hole & (np.sign(c.rx-x) == -np.sign(x)) & (X > 3) & (X > hw-1.7) & (c.y > y+3)] = 0
+        for k in (-14, -6, 14): s.box((x-13, y+10, z+k), (x+13, y+12.9, z+k+3), s.C('#1a1026'), m=False, only=True)
+        for k in (-10, 9): s.box((x-1.5, y, z+k), (x+1.5, y+44, z+k+3), W[2], m=False); s.box((x-12, y+38, z+k), (x+12, y+40, z+k+2), W[1], m=False); sl = s.reg((x-12, y+18, z+k), (x+12, y+39, z+k+4), False); rag = 20+h2(np.floor(sl.rx/2), 0, 3+k)*9; hol = h2(np.floor(sl.rx/3), np.floor(sl.y/3), 9+k) > .86; bul = np.floor(2.4*np.sin(np.clip((sl.y-y-18)/20, 0, 1)*pi)); s.put(sl, (np.abs(sl.z-z-k-.5-bul) < 1) & (sl.y > y+rag) & ~hol & (sl.y < y+38) & (np.abs(sl.rx-x) < 11), s.mixc(['#d8f0e0', '#b0d8c8', '#8ab8b0'], .2, 4))
+        s.box((x-4, y+44, z-11), (x+4, y+47, z-6), W[1], m=False); s.box((x-8, y+18, z+L/2-1), (x+8, y+22, z+L/2+1), s.C('#4dffb0', True), m=False, only=True)
+        for e in (1, -1): s.bx(x+e*7, y+24, z+L/2-2, 3, 4, 3, s.C('#4dffb0', True)); s.bx(x+e*7, y+28, z+L/2-2, 3, 1, 3, W[3])
+        s.pole([(x, y+18, z-L/2+3), (x, y+25, z-L/2-8)], 1.3, W[1])
+    galleon(47, -78); galleon(-47, -112, 46)
+    def skull_rock(x, z):
+        y = s.g(x, z); s.used.append((x, z, 18)); r = s.mixc(['#9aa6d0', '#b8c4e8', '#7a84b0'], .16, 3); sg = 1 if x > 0 else -1; s.ell((x, y+17, z), (13, 13, 14), r, e=2.8, m=False); s.box((x-sg*13, y-2, z-9), (x+sg*4, y+9, z+9), r, m=False)
+        for e in (1, -1): s.box((x-sg*15, y+13, z+e*3), (x-sg*8, y+20, z+e*10), s.C('#1a1026'), m=False, only=True); s.box((x-sg*14, y+14, z+e*5), (x-sg*9, y+18, z+e*8), s.C('#4dffb0', True), m=False)
+        s.box((x-sg*15, y+9, z-2), (x-sg*9, y+12, z+2), s.C('#1a1026'), m=False, only=True)
+        for q in range(-8, 8, 3): s.box((x-sg*14, y, z+q), (x-sg*13, y+7, z+q+2), s.C('#ffffff'), m=False)
+        s.box((x-sg*13, y+3, z-9), (x-sg*12, y+4, z+9), s.C('#1a1026'), m=False, only=True)
+    skull_rock(-48, -44)
+    def anchor(x, y, z): q = s.C('#7a86a8'); s.box((x-1, y-1, z-1), (x+1, y+17, z+1), q, m=False); s.box((x-1, y+12, z-5), (x+1, y+14, z+5), q, m=False); s.fin([(z-8, y+6), (z-6, y+1), (z, y-1), (z+6, y+1), (z+8, y+6), (z+5, y+4), (z, y+2), (z-5, y+4)], q, at=x, m=False, thick=1.1); s.box((x-1, y+17, z-2), (x+1, y+21, z+2), q, m=False); s.box((x-1, y+18, z-1), (x+1, y+20, z+1), 0, m=False)
+    def loot(x, y, z): s.blob(x, y, z, (6, 3.4, 5), ['#ffc400', '#ffdf4a', '#e8a200']); s.bx(x, y+1, z, 7, 4, 5, W[0]); s.bx(x, y+3, z, 7, 1, 5, s.C('#ffc400')); s.bx(x, y+5, z, 5, 1, 3, s.C('#ffe14a', True)); s.bx(x, y+5, z+3, 7, 4, 2, W[2]); [s.bx(x+i, y+1, z-4, 2, 2, 2, s.C(q, True)) for i, q in ((-4, '#ff3b6e'), (4, '#4a8bff'))]
+    def grave(x, y, z): q = s.mixc(['#8a94b8', '#a6b0d0'], .4, 1); s.bx(x, y-1, z, 6, 2, 4, q); s.bx(x, y+1, z, 5, 7, 2, q); s.bx(x, y+8, z, 3, 1, 2, q); s.bx(x, y+3, z, 1, 4, 2.2, s.C('#4dffb0', True)); s.bx(x, y+5, z, 3, 1, 2.2, s.C('#4dffb0', True))
+    def dead(x, y, z): t = s.mixc(['#4a3a66', '#6a5288'], .3, 1); h = 17; s.pole([(x, y-1, z), (x+2, y+h*.5, z), (x, y+h, z)], prof((0, 2.6), (1, 1)), t); [s.pole([(x+1, y+h*q, z), (x+1+6*math.cos(a), y+h*q+3, z+6*math.sin(a)), (x+1+8*math.cos(a), y+h*q+8, z+8*math.sin(a))], prof((0, 1.4), (1, .8)), t) for q, a in ((.4, .3), (.55, 2.6), (.7, 4.4))]; s.bx(round(x+1+6*math.cos(.3)), int(y+h*.4)-1, round(z+6*math.sin(.3)), 1, 4, 1, t); s.bx(round(x+1+6*math.cos(.3)), int(y+h*.4)-4, round(z+6*math.sin(.3)), 3, 3, 3, s.C('#4dffb0', True))
+    s.scatter(loot, 5, gap=11); s.scatter(anchor, 5, gap=11); s.scatter(dead, 7, gap=12); s.scatter(grave, 10, gap=8); s.scatter(lambda x, y, z: s.lamp(x, y, z, '#4dffb0', '#5f3318'), 6, gap=8); s.scatter(lambda x, y, z: s.crate(x, y, z), 6, gap=7); s.scatter(dead, 9, gap=12, top=True)
+    for x, z, h in ((-19, -64, 26), (20, -70, 20), (-17, -86, 30), (18, -138, 24)):       # masts sticking out of the water
+        s.pole([(x, -8, z), (x+3, h*.5, z), (x+5, h, z)], prof((0, 1.8), (1, 1.2)), pk); s.box((x-5, h-6, z-1), (x+13, h-4, z+1), W[1], m=False); c = s.reg((x-4, h-16, z-1), (x+12, h-6, z+1), False); s.put(c, (c.y > h-15+h2(np.floor(c.rx/2), 1, 5)*6) & (c.y < h-6) & (np.abs(c.z-z) < 1) & (c.rx > x-4) & (c.rx < x+12), s.C('#b0d8c8')); s.bx(x+5, h, z, 3, 3, 3, s.C('#4dffb0', True)); s.rock(x, -7, z, ('#4a4f7a', '#5c6390'))
+    return s.finish()
+
 ALL = [shallows, coral_reef, kelp_forest, deep_blue, shipwreck]

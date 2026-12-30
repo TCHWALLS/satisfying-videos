@@ -1,11 +1,11 @@
 -- Paste into Studio's Command Bar after importing the .glb files into Workspace
 -- and putting RigData in ReplicatedStorage. Safe to run again after importing more.
 -- Anchors everything, makes the glowing bricks Neon, lines the five zones up,
--- adds the water, and tags creatures so PlayCreatures animates them.
+-- adds the water, the black outline and the bloom, and tags creatures so PlayCreatures animates them.
 local CollectionService = game:GetService("CollectionService")
 local ZONES = { "Zone1_Shallows", "Zone2_CoralReef", "Zone3_KelpForest", "Zone4_DeepBlue", "Zone5_ShipwreckGraveyard" }
 local CREATURES = { "Shrimp", "BuffCrab", "Clownfish", "Hammerhead", "KelpBass", "KelpDragon", "Tuna", "Megalodon", "RustyPiranha", "GhostKraken" }
-local WATER = { "2FD3DC", "3FE6CF", "2FAE86", "1C4FD0", "3F7F8C" }
+local WATER = { "25E0F0", "2FF0D8", "22C98A", "1450E8", "1FA08C" }
 local LENGTH = 150
 local RigData = require(game:GetService("ReplicatedStorage"):WaitForChild("RigData"))
 
@@ -75,8 +75,32 @@ for _, name in CREATURES do
 				fixScale(model, "Body_1", info.size)
 			end
 		end
+		local outline = Instance.new("Highlight")
+		outline.Name = "Outline"
+		outline.FillTransparency = 1
+		outline.OutlineColor = Color3.new(0, 0, 0)
+		outline.OutlineTransparency = 0
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Parent = model
 		model:SetAttribute("Creature", name)
 		CollectionService:AddTag(model, "Creature")
 	end
 end
+
+-- Punchy lighting: neon that blooms and saturated colour. Skies per zone are in ZoneMood.
+local Lighting = game:GetService("Lighting")
+local function effect(class, props)
+	local e = Lighting:FindFirstChildOfClass(class) or Instance.new(class)
+	for key, value in props do
+		e[key] = value
+	end
+	e.Parent = Lighting
+end
+effect("BloomEffect", { Intensity = 0.9, Size = 26, Threshold = 1.1 })
+effect("ColorCorrectionEffect", { Saturation = 0.18, Contrast = 0.08, Brightness = 0.02 })
+effect("Atmosphere", { Density = 0.25, Offset = 0.1 })
+Lighting.Brightness = 3
+Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 165)
+Lighting.EnvironmentDiffuseScale = 0.5
+Lighting.EnvironmentSpecularScale = 0.2
 print("Cast for Monsters: setup done")

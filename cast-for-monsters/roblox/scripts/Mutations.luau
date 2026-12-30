@@ -1,5 +1,6 @@
 -- Mutations (ModuleScript, ReplicatedStorage). Sizes, mutations and how to apply them.
 -- Upload the PNGs in roblox/textures, then paste each asset id below.
+local RigData = require(script.Parent:WaitForChild("RigData"))
 local Mutations = {}
 
 Mutations.Sizes = { -- chance %, income multiplier, model scale
@@ -36,9 +37,13 @@ function Mutations.apply(model, creature, size, mutation)
 	model:ScaleTo(size.scale)
 	local textures = Mutations.Textures[creature]
 	local id = textures and textures[mutation.name]
-	if id then
-		for _, p in model:GetDescendants() do
-			if p:IsA("MeshPart") and not string.find(p.Name, "_Glow_") then
+	local glow = RigData[creature].glow
+	for _, p in model:GetDescendants() do
+		if p:IsA("MeshPart") then
+			local hex = string.match(p.Name, "_Glow_(%x%x%x%x%x%x)")
+			if hex and glow[hex] and glow[hex][mutation.name] then
+				p.Color = Color3.fromHex(glow[hex][mutation.name])
+			elseif not hex and id then
 				p.TextureID = id
 			end
 		end

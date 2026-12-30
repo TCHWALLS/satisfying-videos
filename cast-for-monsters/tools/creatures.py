@@ -1,523 +1,295 @@
-"""The ten launch creatures: one common and one headliner for zones 1-5."""
-from kit import *
-sin, cos, pi = math.sin, math.cos, math.pi
+"""The ten launch creatures as stud voxels: one common and one headliner for zones 1-5."""
+from vox import *
 
-def pol(r, deg, z=0): return V(r*cos(math.radians(deg)), r*sin(math.radians(deg)), z)
-
-def swim_rig(m, z1, z2, a1=9, a2=16, f=1.0, y=0):
-    m.joint('Tail1', (0, y, z1), amp=a1, freq=f, phase=0)
-    m.joint('Tail2', (0, y, z2), amp=a2, freq=f, phase=-.9, parent='Tail1')
-    return lambda z: 'Body' if z < z1 else ('Tail1' if z < z2 else 'Tail2')
+def swim(v, cuts, amp=5, freq=1.0, y=0):
+    """chain of tail joints at the given z positions; returns a z -> part painter"""
+    par = 'Body'
+    for i, z in enumerate(cuts): par = v.joint(f'Tail{i+1}', (0, y, z), (0, 1, 0), amp*(1+.35*i), freq, -.75*i, par)
+    def go():
+        for i, z in enumerate(cuts):
+            hi = cuts[i+1] if i+1 < len(cuts) else 1e9; keep = v.parts.index('Body')
+            v.repart(lambda c: (c.z > z) & (c.z <= hi) & (v.Pt[c.sl] == keep), f'Tail{i+1}')
+    return go
+def pick(*r):
+    """nested where: pick(cond, col, cond, col, ..., default)"""
+    o = r[-1]
+    for i in range(len(r)-3, -1, -2): o = np.where(r[i], r[i+1], o)
+    return o
+EYE = ['.kkkk.', 'kwwiik', 'kwwppk', 'kiippk', 'kiiiik', '.kkkk.']
 
 # ---------------------------------------------------------------- 1 SHALLOWS
 def shrimp():
-    m = Model('Shrimp', 3)
-    P = curve([(0, .1, -2.3), (0, .55, -1.3), (0, .85, -.2), (0, .55, .9), (0, -.3, 1.55), (0, -1.2, 1.35)])
-    L = Loft(P, [(0, .22), (.12, .6), (.35, .82), (.6, .7), (.85, .42), (1, .26)], [(0, .22), (.12, .62), (.35, .92), (.6, .78), (.85, .46), (1, .26)], transport=True)
-    m.joint('Tail1', P(.6)+V(0, -.5, 0), (1, 0, 0), 9, 1.4); m.joint('Tail2', P(.86), (1, 0, 0), 14, 1.4, -.8, 'Tail1')
-    part = lambda u: 'Body' if u < .6 else 'Tail1' if u < .86 else 'Tail2'
-    def col(u, a, p):
-        if a < -35 or a > 215: return '#ffd9b8'
-        if u > .42 and (u*9) % 1 > .62: return '#fff0dc'
-        return mix('#ff7a45', '#ff4f3d', (a-0)/90 if a < 90 else (180-a)/90)
-    m.loft(L, .2, col, part=part)
-    for i in range(6):                                  # overlapping shell plates
-        u = .42+i*.088
-        for a in range(-20, 201, 20):
-            p, n, t, _ = L.at(u, a)
-            m.add(p+n*.05+t*.05, np.column_stack([np.cross(n, norm(t+n*.35)), norm(np.cross(norm(t+n*.35), np.cross(n, norm(t+n*.35)))), norm(t+n*.35)]),
-                  (.36, .1, .3), '#ff5a3c' if i % 2 else '#ff8a55', part=part(u))
-    m.spike((0, .75, -1.95), (0, .32, -1), 1.5, .28, .22, '#ff4f3d')     # rostrum
-    for i in range(4): m.spike((0, .92+i*.09, -2.1-i*.27), (0, 1, .5), .3, .14, .1, '#ffd9b8')
-    def side():
-        m.rod([(.4, .55, -1.9), (.75, .85, -2.15)], .1, .1, 2, '#ff7a45')
-        m.eye((.78, .92, -2.2), (.75, .15, -.65), .36, '#3a2415', k=7, pupil=.55)
-        A = m.joint('AntL', (.25, .3, -2.2), (1, 0, .3), 10, .8)
-        m.rod([(.25, .35, -2.2), (.7, 1.5, -3.6), (1.3, 1.9, -2.2), (1.7, 1.2, .2), (2.0, 1.4, 1.8)], .07, .035, 26, lambda t: '#ff4f3d' if int(t*26) % 4 else '#fff0dc', part=A)
-        m.rod([(.2, .2, -2.25), (.5, .6, -3.3), (.9, .2, -4.0)], .055, .03, 9, '#ff8a55', part=A)
-        for i in range(5):
-            z = -1.35+i*.42; y = .1-.02*i; n = m.joint(f'LegL{i}', (.45, y, z), (0, 0, 1), 10, 1.6, i*1.2)
-            m.rod([(.45, y, z), (.85, y-.55, z-.1), (.7, y-1.35, z-.25)], .085, .045, 5, '#ffb48a', part=n)
-        for i in range(3):
-            p = P(.62+i*.1); m.sheet([p+V(.25, -.45, -.15), p+V(.3, -.45, .1)], [p+V(.4, -1.05, -.2), p+V(.4, -1.0, .15)], 2, 3, .07, '#ffc9a0', part='Tail1')
-        for ang, ln in ((14, 1.15), (48, 1.05)):       # tail fan
-            r = V(sin(math.radians(ang)), -.75, -.55); r = norm(r); c = P(1)
-            w = norm(np.cross(r, [0, .6, -.8]))
-            m.sheet([c-w*.12, c+w*.12], [c+r*ln-w*.34, c+r*ln+w*.34], 4, 6, .1, lambda u, v: '#fff0dc' if v > .82 else mix('#ff5a3c', '#ff9a62', v), part='Tail2')
-    m.mirror(side)
-    return m
+    v = Vox('Shrimp', .2, (-16, 16), (-16, 24), (-26, 24)); C = v.C
+    O, O2, W, K, CR, B = C('#ff5a1f'), C('#ff8a2b'), C('#ffffff'), C('#17131f'), C('#ffe2b0'), C('#d92a1c')
+    v.joint('Tail1', (0, 4, 8), (1, 0, 0), 6, 1.3); v.joint('Tail2', (0, -2, 15), (1, 0, 0), 9, 1.3, -.7, 'Tail1'); v.joint('AntL', (2, 6, -13), (1, .2, 0), 6, .8, mirror=True); v.joint('LegL', (4, -2, -4), (1, 0, 0), 8, 1.6, mirror=True)
+    P = [(0, 2, -14), (0, 4, -7), (0, 6, 1), (0, 4, 9), (0, -3, 15), (0, -10, 13), (0, -12, 8)]
+    seg = lambda u: (u*8) % 1
+    def col(c): return pick((c.a < -28) | (c.a > 208), CR, (c.u > .36) & (seg(c.u) < .42), W, (c.u > .36) & (seg(c.u) > .86), B, c.a > 62+0*c.a, O2, O)
+    base = prof((0, 4.6), (.12, 7.2), (.34, 8.2), (.6, 6.6), (.85, 4.4), (1, 3.2)); r = lambda u: (base(u)*.92, base(u))
+    v.tube(P, r, col, part=lambda u: np.where(u < .5, 'Body', np.where(u < .78, 'Tail1', 'Tail2')))
+    v.tube([(0, 8, -13), (0, 10, -18), (0, 11, -22)], prof((0, 2), (1, .8)), B)                    # horn
+    for z in (-19, -16, -13): v.box((0, 11, z), (1, 13, z+1.6), W)
+    v.ell((0, 2, -16), (3, 2.6, 2.4), O2)
+    v.box((4, 6, -14), (8, 10, -10), O)                                                               # eye stalks
+    v.ell((8.5, 9.5, -12), (3.6, 4.6, 4.6), K); v.stamp(['.kkkkk.', 'kkwwkkk', 'kkwwkkk', 'kkkkkkk', 'kkkkkwk', '.kkkkk.'], dict(k=K, w=W), 12, -16)
+    v.tube([(2, 5, -14), (4, 12, -21), (8, 19, -16), (11, 19, -4), (13, 15, 8)], .9, lambda c: pick((c.u*9) % 1 < .3, W, O), part='AntL')
+    v.tube([(2, 1, -16), (5, 3, -22), (9, 0, -24)], .8, B)
+    for i, z in enumerate((-9, -5, -1, 3)): v.tube([(4, -1, z), (7, -4, z-1), (6, -11, z-2)], prof((0, 1.4), (1, .8)), lambda c: pick(c.u > .75, W, O2), part='LegL')
+    v.box((3, -4, -10), (5, -1, 4), O, part='LegL')
+    v.fin([(0, 11), (3, 4), (12, 1), (13, 6), (7, 11), (3, 13)], lambda c: pick(c.e < 1.6, W, (np.floor(c.x/2) % 2) == 0, O, O2), at=-12, thick=1, plane='y', slope=(0, 0), part='Tail2')
+    v.fin([(0, 12), (2, 5), (5, 0), (0, -2)], O2, at=-11, thick=1, plane='y', part='Tail2')
+    return v.finish()
 
 def buff_crab():
-    m = Model('BuffCrab', 5)
-    R1, R2, OR, CR = '#d8232f', '#a3142a', '#ff6a3a', '#ffe3bd'
-    # torso (upright, V-shaped) -------------------------------------------------
-    T = Loft([(0, 1.6, .2), (0, 3.6, .1), (0, 6.2, .1), (0, 7.6, .25)], [(0, 1.7), (.3, 2.1), (.72, 3.7), (.92, 3.0), (1, 1.5)],
-             [(0, 1.2), (.3, 1.5), (.72, 2.1), (.92, 1.7), (1, .9)], e=2.5, up=(0, 0, -1))
-    m.loft(T, .42, lambda u, a, p: mix(CR, '#f2b98a', abs(p[0])/2.6) if 55 < a < 125 and u < .9 else mix(R2, R1, u+.25))
-    # carapace shell on the back
-    m.ball((0, 5.6, 1.5), (4.5, 3.2, 1.9), .5, lambda u, a, p: None if p[2] < .7 else mix(R1, R2, (p[2]-1)/2.4) if (int(p[0]*1.1+20)+int(p[1]*1.1)) % 5 else OR)
-    for i in range(13):
-        a = math.radians(-10+i*200/12); d = V(cos(a), sin(a), .35)
-        m.spike((4.2*cos(a), 5.6+2.9*sin(a), 1.35), d, 1.35 if i % 2 else 1.9, .75, .6, CR if i % 2 else '#ffc48a')
-    # pecs + abs
-    for sx in (-1, 1):
-        for i in range(5):
-            for q in range(4):
-                x, y = (i+.5)/5, (q+.5)/4
-                m.box((sx*(.12+x*2.1), 5.15+y*1.45, -1.95-.55*sin(pi*y)*sin(pi*min(1, x*.8+.25))), (.45, .4, .7), mix('#ffd9a8', '#f09a66', abs(y-.6)*.9+(x > .85)*.3), yaw=-sx*x*24, pitch=(y-.5)*28)
-        for r in range(3):
-            for i in range(2):
-                for q in range(2):
-                    m.box((sx*(.27+i*.42), 2.55+r*.82+q*.36, -1.62-r*.12), (.42, .36, .5), '#ffd9a8' if q else '#f3ac78', yaw=-sx*i*14)
-        m.box((0, 5, -1.6), (.12, 3.2, .3), '#b8543c')
-    # face ----------------------------------------------------------------------
-    m.ball((0, 7.45, -.75), (2.0, 1.25, 1.5), .4, lambda u, a, p: mix(R1, OR, (p[1]-7)/3))
-    m.box((0, 7.2, -2.05), (2.5, 1.0, .6), '#4a0d18')
-    for i in range(8):
-        m.box((-1.05+i*.3, 7.42-.02*(i-3.5)**2*.4, -2.4), (.28, .4, .22), '#fffbe8', j=.03); m.box((-1.05+i*.3, 6.98+.012*(i-3.5)**2, -2.36), (.28, .38, .22), '#fff3d0', j=.03)
-    for i in range(7):
-        t = (i-3)/3; m.box((t*1.3, 7.78-.12*t*t, -2.35), (.5, .3, .5), OR, roll=-t*14); m.box((t*1.3, 6.66+.16*t*t, -2.3), (.5, .34, .55), OR, roll=t*14)
+    v = Vox('BuffCrab', .34, (-46, 46), (0, 62), (-20, 20)); C = v.C
+    R, R2, R3, CR, CR2, K, W, G, G2, Y = C('#f01b2d'), C('#c30f2c'), C('#ff4a35'), C('#ffd08a'), C('#f5a85a'), C('#17131f'), C('#ffffff'), C('#ffc400'), C('#ffe566'), C('#ffe11a', True)
+    st, st2, st3, mo, wd, wd2 = C('#8d97b5'), C('#6c7598'), C('#aeb8d2'), C('#38d13c'), C('#b0672a'), C('#8a4a1c'); HB, HW = C('#19b5ff'), C('#0a86e0')
+    red = v.mixc(['#d8142f', '#ff2636', '#ff5a3c'], .16, 3, [.26, .7])
+    v.joint('ArmL', (15, 30, 0), (0, 0, 1), 2.5, .7, mirror=True); v.joint('EyeL', (5, 38, -5), (0, 0, 1), 5, .8, mirror=True)
+    for i in range(3): v.joint(f'Leg{i}L', (9, 9, -5+5*i), (0, 0, 1), 3, 1.0, i*2, mirror=True)
+    # shell and torso
+    v.ell((0, 25, 4), (19, 14, 11), red, e=2.6); v.ell((0, 18, 0), (12, 12, 9), red, e=3)
+    v.paint(lambda c: (c.z > 5) & (np.hypot(c.x-8, c.y-28) < 4.2) | (c.z > 5) & (np.hypot(c.x, c.y-20) < 3.4) | (c.z > 5) & (np.hypot(c.x-15, c.y-21) < 2.6), R3)
+    for x, y in ((0, 39), (8, 37.5), (15, 33)): v.tube([(x, y-3, 5), (x*1.12, y+2, 6), (x*1.22, y+6, 7)], prof((0, 2.8), (1, .9)), CR)
+    # chest: pecs, six-pack
+    v.ell((5.6, 24, -8.5), (5.6, 4.8, 4), lambda c: pick(c.y > 26, C('#ffe2a8'), CR), e=3.2)
+    for r in range(3): v.ell((3.2, 17.5-r*4.2, -7.6+r*.7), (3, 2, 3.4), lambda c: pick(c.y > 17.8-r*4.2, C('#ffe2a8'), CR), e=3.6)
+    v.paint(lambda c: (c.x < .99) & (c.z < -6) & (c.y < 28) & (c.y > 7), CR2)
+    # head / mouth
+    v.ell((0, 34, -4), (11, 6, 9), red, e=2.8); v.box((-7, 30, -14), (7, 36, -8), R2)
+    v.box((-6, 31, -15), (6, 35, -9), K); v.box((-6, 33, -15.5), (6, 35, -11), W); v.box((-6, 31, -15.5), (6, 33, -11), W)
+    v.paint(lambda c: (c.z < -13) & (c.x < 6) & (c.y > 31) & (c.y < 35) & ((np.floor(c.x) % 3 == 2) | (np.floor(c.y) == 33) & False), C('#c9d2e6')); v.box((0, 29, -15), (8, 31, -8), R3); v.box((0, 35, -16), (8, 37, -8), R3)
     # gold chain
-    for i in range(17):
-        t = (i-8)/8; m.box((t*1.9, 6.35-1.15*(1-t*t), -3.05-.3*(1-t*t)+abs(t)*.7), (.42, .42, .36), '#ffc928' if i % 2 else '#ffe27a', roll=t*45)
-    for i in range(5):
-        for q in range(5):
-            if math.hypot(i-2, q-2) < 2.4: m.box(((i-2)*.36, 4.75+(q-2)*.36, -3.4), (.37, .37, .35), '#fff0a0' if (i-2)**2+(q-2)**2 < 2 else '#ffb81c')
-    def side():
-        # eyes on stalks
-        E = m.joint('EyeL', (.8, 7.7, -.9), (0, 0, 1), 5, .7)
-        m.loft(Loft([(.75, 7.5, -.9), (.95, 8.4, -1.0), (1.05, 9.1, -1.05)], [(0, .42), (1, .5)]), .28, R1, part=E)
-        m.ball((1.05, 9.35, -.95), .68, .28, R1, part=E)
-        m.eye((1.05, 9.35, -1.45), (.12, 0, -1), .66, '#ffb400', k=9, pupil=.36, part=E, brow=R2, angry=28)
-        # arm: shoulder, biceps, forearm, claw pressing the barbell
-        A = m.joint('ArmL', (3.3, 6.6, 0), (1, 0, 0), 4, .6)
-        def ac(u, a, p): return mix(R1, OR, max(0, sin(u*pi))*.5) if (u*7) % 1 > .12 else R2
-        m.ball((3.75, 6.7, 0), (1.35, 1.3, 1.3), .38, lambda u, a, p: mix(R1, OR, (p[1]-6)/3), part=A)
-        m.loft(Loft([(3.9, 6.6, 0), (5.2, 6.35, -.1), (6.5, 6.7, -.1)], [(0, .9), (.5, 1.25), (1, .75)], [(0, .9), (.45, 1.6), (1, .75)]), .36, ac, part=A)
-        for i in range(5): m.box((4.7+i*.3, 7.9-abs(i-2)*.08, -.1), (.3, .3, .5), OR, part=A)
-        F = m.joint('ForeL', (6.5, 6.7, -.1), (1, 0, 0), 3, .6, .5, 'ArmL')
-        m.loft(Loft([(6.45, 6.5, -.1), (6.75, 8.0, -.1), (6.2, 9.5, -.1)], [(0, .8), (.4, 1.2), (1, .7)]), .36, ac, part=F)
-        for i in range(4): m.spike((7.6-.12*i, 7.2+i*.6, -.1), (1, .35, 0), .8, .5, .4, CR, part=F)
-        # claw: palm + two pincers wrapping the bar
-        m.ball((6.05, 10.2, -.1), (1.25, 1.1, .95), .36, lambda u, a, p: mix(R1, OR, (p[1]-9.6)/2), part=F)
-        for path, r in (([(6.9, 10.5, -.1), (7.75, 11.9, -.1), (6.9, 13.3, -.1), (6.1, 13.6, -.1)], .72), ([(5.3, 10.6, -.1), (4.55, 11.7, -.1), (5.0, 12.9, -.1), (5.7, 13.3, -.1)], .55)):
-            C = Loft(path, [(0, r), (.55, r*.95), (1, .12)])
-            m.loft(C, .32, lambda u, a, p: mix(R1, CR, (u-.55)*2.4), part=F)
-            for i in range(4):
-                p = C.P(.35+i*.17); m.spike(p, V(6.1, 12, -.1)-p, r*1.25, .3, .3, '#fff6dd', part=F)
-        # legs
-        for i, (z, sp) in enumerate(((-1.0, .85), (.1, 1.1), (1.2, 1.05))):
-            n = m.joint(f'LegL{i}', (1.4, 2.4, z*.7), (0, 0, 1), 4, 1.2, i*2)
-            m.loft(Loft([(1.2, 2.4, z*.7), (3.2*sp, 3.5, z*1.7), (4.2*sp, 2.2, z*2.2)], [(0, .55), (.5, .62), (1, .4)]), .32, ac, part=n)
-            m.loft(Loft([(4.15*sp, 2.4, z*2.2), (4.7*sp, 1.1, z*2.5), (4.5*sp, 0, z*2.6)], [(0, .46), (.5, .36), (1, .08)]), .28, lambda u, a, p: mix(R2, CR, (u-.4)*2), part=n)
-        # sweatbands
-        for a in range(0, 360, 24):
-            d = V(cos(math.radians(a)), .0, sin(math.radians(a))); m.box(V(6.45, 9.1, -.1)+d*.9, (.36, .5, .36), '#ffffff' if a % 48 else '#27b4e8', yaw=-a, part=F)
-        # barbell: half log + boulder plate (mirrored to the other side)
-        m.loft(Loft([(0, 12, -.1), (4.5, 12, -.1), (9.2, 12, -.1)], [(0, .42), (1, .42)]), .34, lambda u, a, p: '#8a5a2e' if (u*14) % 1 > .2 else '#6b4120', part=F)
-        for x, r in ((8.4, 2.5), (9.7, 1.9)):
-            m.loft(Loft([(x-.55, 12, -.1), (x, 12, -.1), (x+.55, 12, -.1)], [(0, r*.75), (.2, r), (.8, r), (1, r*.4)]), .5,
-                   lambda u, a, p: '#58b04a' if p[1] > 12.6+m.rnd.random()*1.2 and m.rnd.random() < .6 else mix('#8b93a3', '#5e6675', m.rnd.random()), part=F)
-    m.mirror(side)
-    # seaweed headband with trailing tails
-    for i in range(15):
-        a = math.radians(i*24); m.box((1.55*cos(a), 7.85, -.35+1.15*sin(a)), (.62, .42, .3), '#2fae5a' if i % 2 else '#57d873', yaw=90-i*24)
-    for k in range(2): m.rod([(.3-k*.6, 7.8, .8), (.9-k*1.8, 7.7, 2.4), (1.5-k*3, 6.6, 3.6)], .22, .1, 9, '#2fae5a')
-    return m
-
-# ---------------------------------------------------------------- generic fish
-def fish(name, seed, L, col, s, tail, dorsal=None, anal=None, pect=None, eye=None, zspan=None, joints=(.45, .78), mouth=None, thick=.14):
-    m = Model(name, seed); z = lambda u: L.P(u)[2]
-    part = swim_rig(m, z(joints[0]), z(joints[1])); pu = lambda u: part(z(u))
-    m.loft(L, s, col, part=pu)
-    for f in (dorsal, anal, tail):
-        if f:
-            for q in f:
-                P, T, nu, nv, c = q[:5]; f0 = curve(P); 
-                b = len(m.B); m.sheet(P, T, nu, nv, q[5] if len(q) > 5 else thick, c)
-                for i in range(b, len(m.B)): m.B[i] = (*m.B[i][:7], part(m.B[i][0][2]))
-    def side():
-        if pect:
-            piv, P, T, nu, nv, c = pect; n = m.joint('FinL', piv, (0, .3, 1), 20, 1.2)
-            m.sheet(P, T, nu, nv, thick, c, part=n)
-        if eye: m.eye(**eye)
-    m.mirror(side)
-    return m
+    v.tube([(10, 31, -9), (6, 24, -14), (0, 20, -14)], 1.3, lambda c: pick((c.u*9) % 1 < .5, G, G2)); v.ell((0, 18, -13.5), (3.6, 3.6, 2), G); v.paint(lambda c: (np.abs(c.x) < 1) & (np.abs(c.y-18) < 3) & (c.z < -13) | (c.x < 3) & (np.abs(c.y-18) < 1) & (c.z < -13), C('#fff3a0'))
+    # eyes on stalks
+    v.tube([(5, 37, -5), (6, 42, -6), (6.5, 46, -6)], 2.2, R2, part='EyeL'); v.ell((7, 47, -6), (5, 4.6, 4.4), R, part='EyeL')
+    v.stamp(['kkkkkk.', 'wwkkkkk', 'wyykwwk', 'wykkwwk', 'wyyyywk', '.wwwwk.'], dict(k=K, w=W, y=Y), 49, 0, 'z', x=3, part='EyeL'); v.fin([(1, 48), (12, 53), (13, 51), (2, 45)], R2, at=-11, thick=1.5, plane='z', part='EyeL')
+    # arms
+    v.ell((18, 31, 0), (7, 7, 6.6), red, part='ArmL'); v.ell((27, 31, 0), (8.6, 8, 7), lambda c: pick(c.y > 35, R3, red(c)), part='ArmL'); v.ell((36, 37, 0), (6.2, 8.5, 6), red, part='ArmL')
+    v.box((30, 43, -6), (42, 46, 6), lambda c: pick(np.floor(c.y) == 44, HB, W), part='ArmL')
+    for i in range(3): v.tube([(39, 31+i*5, 0), (45, 33+i*5, 0)], prof((0, 2), (1, .8)), CR, part='ArmL')
+    v.ell((35, 50, 0), (7, 5, 5.4), red, part='ArmL')
+    v.tube([(40, 50, 0), (44, 55, 0), (41, 61, 0), (37, 61, 0)], prof((0, 3.6), (.6, 3), (1, 1)), lambda c: pick(c.u > .62, CR, R), part='ArmL'); v.tube([(30, 51, 0), (28, 55, 0), (30, 60, 0), (34, 61, 0)], prof((0, 3), (.6, 2.6), (1, 1)), lambda c: pick(c.u > .62, CR, R), part='ArmL')
+    # legs
+    for i in range(3):
+        z = -7+7*i; v.tube([(8, 10, z*.7), (17, 15, z), (23, 9, z*1.4), (24, 0, z*1.6)], prof((0, 3.6), (.35, 3.6), (.7, 2.8), (1, 1.2)), lambda c: pick(c.u > .8, CR, (c.u > .42) & (c.u < .5), R2, R), part=f'Leg{i}L')
+    # barbell held through both claws (rides on the body so it never splits)
+    v.joint('Bar', (0, 56, 0), (0, 0, 1), 0); v.box((-40, 54, -2), (40, 58, 2), lambda c: pick(np.floor(c.x/3) % 3 == 0, wd2, wd), part='Bar'); 
+    rk = v.mixc(['#6c7598', '#8d97b5', '#aeb8d2'], .25, 5)
+    v.G[:, :, :][(v.Pt == v.parts.index('Bar')) & False] = 0
+    return v
+def buff_crab_done():
+    v = buff_crab(); rk = v.mixc(['#6c7598', '#8d97b5', '#aeb8d2'], .22, 5); mo = v.C('#38d13c')
+    c = v.reg((-46, 44, -13), (46, 62, 13)); r = np.hypot(c.y-51, c.z)                       # boulder plates outside the claws
+    v.put(c, (c.x > 39.9) & (c.x < 45.9) & (np.maximum(r, (np.abs(c.y-51)+np.abs(c.z))*.76) < 10.6), lambda c: pick((c.y > 57+2*noise(c.x, c.y*0, c.z, .3, 2)), mo, rk(c)), part='Bar')
+    v.rig['ArmL']['amp'] = v.rig['ArmR']['amp'] = 0; v.rig['Bar']['parent'] = 'ArmL'
+    return v.finish()
 
 # ---------------------------------------------------------------- 2 CORAL REEF
 def clownfish():
-    O, D, W, K = '#ff7a14', '#f2500f', '#ffffff', '#1c1a22'
-    L = Loft([(0, 0, -2.6), (0, .05, -1), (0, .05, .8), (0, 0, 2.3)], [(0, .3), (.12, .72), (.38, 1.02), (.7, .7), (1, .26)], [(0, .32), (.12, .95), (.38, 1.62), (.7, 1.12), (1, .5)])
-    def col(u, a, p):
-        for c, w in ((.265, .062), (.57, .066), (.9, .045)):
-            d = abs(u-c-(.03*cos(math.radians(a*2)) if c < .6 else 0))
-            if d < w: return W
-            if d < w+.03: return K
-        return mix(O, D, .5+.5*p[1]/1.6) if a > -40 else mix(O, '#ffb04a', .7)
-    edge = lambda u, v: K if v > .8 else (mix(O, '#ff9a35', v) if int(u*12) % 2 else D)
-    m = fish('Clownfish', 7, L, col, .22,
-        tail=[([(0, -.42, 2.1), (0, .42, 2.1)], [(0, -1.25, 3.5), (0, -.7, 3.85), (0, .7, 3.85), (0, 1.25, 3.5)], 9, 7, edge)],
-        dorsal=[([(0, 1.35, -1.1), (0, 1.5, .1), (0, .95, 1.4)], [(0, 2.0, -.9), (0, 2.25, 0), (0, 1.75, .75), (0, 2.1, 1.3), (0, 1.35, 2.2)], 15, 4, edge)],
-        anal=[([(0, -1.2, .2), (0, -.8, 1.4)], [(0, -1.95, .7), (0, -1.7, 1.4), (0, -1.2, 2.0)], 7, 4, edge), ([(0, -1.45, -1.0), (0, -1.5, -.5)], [(0, -2.4, -.5), (0, -2.35, .05)], 3, 5, edge)],
-        pect=((.95, -.2, -.75), [(.95, .15, -.8), (.98, -.6, -.7)], [(1.9, .3, .15), (2.15, -.35, .3), (1.75, -.95, .1)], 7, 6, edge),
-        eye=dict(p=(.66, .4, -1.82), n=(.9, .1, -.42), r=.5, iris='#c8480a', k=9, pupil=.5))
-    for a in range(-150, -29, 15): m.box((.36*cos(math.radians(a)), -.12+.12*sin(math.radians(a)), -2.6), (.14, .13, .2), '#8a2408')
-    # little anemone hitch-hiker on its head
-    for i in range(16):
-        a = i*2.4; r = .1+.022*i; b = V(r*cos(a), 1.12, -1.55+r*sin(a)); t = b+V(.35*cos(a), .75, .35*sin(a))
-        m.rod([b, (b+t)/2+V(.05, .1, 0), t], .075, .06, 3, '#c96bff'); m.box(t+V(0, .08, 0), (.2, .2, .2), '#ff9df0')
-    return m
+    v = Vox('Clownfish', .24, (-17, 17), (-17, 21), (-19, 24)); C = v.C
+    O, O2, Y, W, K, P, P2 = C('#ff6a00'), C('#ff8f1f'), C('#ffc02e'), C('#ffffff'), C('#17131f'), C('#b03bff'), C('#ff5cf0', True)
+    v.joint('FinL', (8, -2, -4), (0, .3, 1), 14, 1.3, mirror=True); go = swim(v, [6, 13], 7, 1.2)
+    def body(c):
+        z = c.z+.14*c.y*np.sign(c.y)*(c.z < 0); b = [(-7.5, 2.6), (3.5, 2.6), (12, 1.6)]; o = pick(c.y < -7, Y, c.y > 6.5, O, O2)
+        for q, w in b: o = pick(np.abs(z-q) < w, W, np.abs(z-q) < w+1.3, K, o)
+        return o
+    v.ell((0, 0, -3), (9, 11.5, 14.5), body, e=2.5); v.tube([(0, 0, 6), (0, 0, 15)], prof((0, 7), (1, 3.4)), body)
+    ray = lambda c: pick(c.e < 1.7, K, np.floor(c.q/2) % 2 == 0, O, O2); rz = lambda c: pick(c.e < 1.7, K, np.floor(c.p/2) % 2 == 0, O, O2)
+    v.fin([(13, -3), (13, 3), (18, 9), (23, 10), (23.5, 0), (23, -10), (18, -9)], ray); v.fin([(-9, 9), (-6, 15), (0, 17), (4, 13), (7, 15), (12, 12), (11, 4), (0, 8)], rz); v.fin([(1, -8), (4, -15), (9, -15), (12, -9), (10, -4)], rz)
+    v.fin([(-8, -9), (-6, -17), (-1, -16), (-2, -9)], rz, at=4, thick=1); v.fin([(7, -6), (15, -4), (16.5, 1), (15, 5), (7, 1)], lambda c: pick(c.e < 1.6, K, np.floor(c.q/2) % 2 == 0, O, O2), at=-1, slope=(-.35, 0), thick=1.3, plane='y', part='FinL')
+    v.stamp(['.kkkkkk.', 'kkkkkkkk', 'kwwkkkkk', 'kwwkkkkk', 'kkkkkook', 'kkkkkook', '.kkkkkk.'], dict(k=K, w=W, o=C('#4a86ff')), 5, -15); v.stamp(['....k', 'kkkk.', 'rrr..'], dict(k=K, r=C('#c22a12')), -2, 0, 'z', out=1)
+    for x, z, h in ((1, -8, 5), (4, -6, 4), (1, -4, 6), (4, -10, 4)): v.box((x-1, 8, z), (x+1, 11+h, z+2), P); v.box((x-1.01, 11+h, z-.01), (x+1.01, 13+h, z+2.01), P2)
+    go(); return v.finish()
 
-def shark(m, L, s, back, belly, mouth, jaw, tail, fins, teeth=(.5, .34), line=-12, part=None, extra=None, gum='#c23a55'):
-    """shark body with a carved, toothed mouth and a hinged jaw"""
-    u0, u1, half = mouth
-    def col(u, a, p):
-        d = abs(((a+90+180) % 360)-180)                    # degrees away from straight down
-        if u0-.03 < u < u1 and d < half: return None
-        if extra:
-            c = extra(u, a, p)
-            if c is not None: return c
-        e = line+9*sin(u*26)
-        return belly(u, p) if (a < e or a > 180-e) else back(u, p)
-    m.loft(L, s, col, part=part)
-    I = Loft(L.P, lambda u: L.W(u)*.84, lambda u: L.H(u)*.8); m.loft(I, s*1.3, lambda u, a, p: '#5a1026', u0=max(0, u0-.05), u1=u1+.06, lift=0)
-    J, js, jc = jaw; m.joint('Jaw', J.P(1)+V(0, .2*J.H(.5), 0), (1, 0, 0), 5, .9)
-    m.loft(J, js, lambda u, a, p: gum if 25 < a < 155 else jc(u, p), part='Jaw')
-    tl, tw = teeth; n = 11
-    for row, k in ((0, 1.0), (1, .72)):
-        for sx in (-1, 1):
-            for i in range(n):
-                u = u0+(u1-u0)*(i+.5+.5*row)/n; p, nn, t, _ = L.at(u, -90+sx*half*(1-.12*row))
-                m.spike(p-nn*(.12+.5*row)*tw+V(0, tl*.18, 0), V(sx*.12, -1, -.18), tl*k*(1.1-.45*i/n), tw, tw*.6, '#fffdf0', up=(sx, 0, -.4), j=.04)
-                q, nn, t, _ = J.at(.06+.8*(i+.5)/n, 90-sx*68)
-                m.spike(q-V(0, tl*.15, 0)-nn*row*tw*.5, V(sx*.15, 1, -.1), tl*.85*k*(1.05-.4*i/n), tw*.95, tw*.6, '#fffdf0', up=(sx, 0, -.4), part='Jaw', j=.04)
-        f = max(3, int(L.W(u0)*1.5/tw))
-        for i in range(f):
-            x = (i+.5)/f*2-1; p, *_ = L.at(u0, -90+x*half)
-            m.spike(p+V(0, tl*.2, .3*row*tl), V(0, -1, -.12), tl*1.05*k, tw, tw*.6, '#fffdf0', j=.04)
-            q, *_ = J.at(.05, 90-x*66); m.spike(q-V(0, tl*.1, -.3*row*tl), V(0, 1, -.1), tl*.9*k, tw, tw*.6, '#fffdf0', part='Jaw', j=.04)
-    for P, T, nu, nv, c, th in tail+fins['mid']:
-        b = len(m.B); m.sheet(P, T, nu, nv, th, c, taper=.45)
-        for i in range(b, len(m.B)): m.B[i] = (*m.B[i][:7], part_z(m, m.B[i][0][2]))
-
-def part_z(m, z):
-    t1, t2 = m.rig['Tail1']['pivot'][2], m.rig['Tail2']['pivot'][2]
-    return 'Body' if z < t1 else 'Tail1' if z < t2 else 'Tail2'
+def shark_mouth(v, z0, zh, yh, up, dn, col, tooth, zc, L, half=99, step=22, big=()):
+    """cut a wedge mouth from z0 (nose) back to the hinge zh, give the lower half to Jaw, add teeth"""
+    top = lambda c: np.floor(yh+(zh-c.z)*up)+.0; bot = lambda c: np.floor(yh-(zh-c.z)*dn)+.0
+    v.cut(lambda c: (c.z < zh) & (c.y < top(c)) & (c.y > bot(c)) & (c.x < half))
+    v.repart(lambda c: (c.z < zh-1) & (c.y <= bot(c)), 'Jaw')
+    v.paint(lambda c: (c.z < zh+2.5) & (c.z > zh-1) & (c.y < yh+9) & (c.y > yh-9) & (c.x < half-3.5), col)
 
 def hammerhead():
-    m = Model('Hammerhead', 11); pz = swim_rig(m, 1.5, 6.0, 8, 14, .8)
-    L = Loft([(0, .1, -7), (0, .2, -4.5), (0, .3, -1), (0, .1, 4), (0, .2, 8.2)], [(0, 1.1), (.15, 1.55), (.38, 2.05), (.65, 1.35), (.88, .5), (1, .32)], [(0, .75), (.12, 1.15), (.38, 2.15), (.65, 1.45), (.88, .55), (1, .4)])
-    B1, B2, BL = '#2c8fb8', '#1b5f8c', '#eaf6f2'
-    back = lambda u, p: mix(B1, B2, .35+p[1]/3) if m.rnd.random() > .07 else '#4fc4d8'
-    fin = lambda u, v: mix(B2, '#123f63', v) if v < .84 else '#0f3350'
-    J = Loft([(0, -2.35, -6.5), (0, -2.35, -5.0), (0, -1.3, -2.9)], [(0, .8), (.35, 1.25), (1, 1.35)], [(0, .22), (.4, .42), (1, .6)])
-    gill = lambda u, a, p: '#123f63' if .27 < u < .37 and (u*55) % 1 < .34 and (-22 < a < 32 or 148 < a < 202) else None
-    shark(m, L, .4, back, lambda u, p: BL, (.05, .25, 58), (J, .34, lambda u, p: BL),
-        tail=[([(0, .3, 6.7), (0, .3, 8.8)], [(0, 4.6, 10.9), (0, 5.0, 11.7)], 7, 13, fin, .4), ([(0, -.1, 6.9), (0, .3, 8.8)], [(0, -2.9, 9.7), (0, -2.5, 10.5)], 7, 9, fin, .4)],
-        fins=dict(mid=[([(0, 2.0, -2.6), (0, 2.3, -.6), (0, 1.8, 1.5)], [(0, 5.4, .5), (0, 5.9, 1.3), (0, 4.9, 1.9)], 10, 13, fin, .5), ([(0, 1.0, 4.6), (0, .9, 5.6)], [(0, 2.2, 5.9), (0, 2.0, 6.5)], 3, 5, fin, .3), ([(0, -.9, 4.4), (0, -.7, 5.5)], [(0, -2.0, 5.7), (0, -1.8, 6.4)], 3, 5, fin, .3)]),
-        teeth=(.8, .36), part=lambda u: pz(L.P(u)[2]), extra=gill)
-    # hammer: a lofted wing across X with a scalloped front edge
-    H = Loft([(-5.1, .65, -6.6), (-3, .6, -7.5), (0, .6, -7.9), (3, .6, -7.5), (5.1, .65, -6.6)], [(0, .8), (.06, 1.15), (.5, 1.35), (.94, 1.15), (1, .8)], [(0, .5), (.06, .78), (.5, .85), (.94, .78), (1, .5)], e=2.6)
-    m.loft(H, .38, lambda u, a, p: BL if p[1] < .3 else mix(B1, B2, .3+m.rnd.random()*.5))
-    for i in range(12):
-        u = .1+.8*i/11; p = H.P(u); m.box(p+V(0, .15, -1.25), (.62, .5, .55), '#58d0de' if i % 2 else B1, yaw=(u-.5)*-36)
-    def side():
-        m.ball((5.15, .45, -6.6), (.7, .85, 1.0), .32, B2)
-        m.eye((5.7, .5, -6.75), (.93, .05, -.36), .72, '#ffcf1f', glow=True, k=9, white=None, pupil=.3, slit=True, rim='#0f3350')
-        m.box((5.35, 1.25, -6.7), (1.1, .4, 1.6), '#0f3350', roll=-14, pitch=-12)
-        F = m.joint('FinL', (1.6, -.6, -1.6), (0, 0, 1), 7, .8)
-        m.sheet([(1.4, -.7, -3.3), (1.5, -.8, .3)], [(5.9, -2.7, .9), (6.1, -2.8, 1.5), (5.3, -2.5, 1.9)], 10, 13, .45, fin, part=F, taper=.45)
-        m.sheet([(.9, -1.3, 2.4), (.9, -1.2, 3.4)], [(2.5, -2.4, 3.9), (2.2, -2.3, 4.5)], 3, 6, .28, fin, part='Tail1')
-        m.box((.55, .75, -9.2), (.24, .16, .2), '#0f3350')
-    m.mirror(side)
-    # living reef growing on its back
-    cols = ['#ff5f8f', '#ffb52e', '#b26bff', '#ff7a4d', '#46e0c0', '#ff9ad5']
-    for i in range(30):
-        u = .2+.42*m.rnd.random(); a = 90+m.rnd.uniform(-52, 52); p, n, t, _ = L.at(u, a); c = cols[i % 6]
-        pt = pz(p[2])
-        if abs(p[0]) < .5 and p[2] > -2.4: continue
-        k = i % 3
-        if k == 0:
-            for q in range(5):
-                d = norm(n+V(m.rnd.uniform(-.8, .8), .3, m.rnd.uniform(-.8, .8))); m.rod([p, p+d*.7, p+d*1.0+V(0, .7, 0)], .17, .11, 4, c, part=pt); m.box(p+d+V(0, .78, 0), .3*np.ones(3), mix(c, '#ffffff', .5), part=pt)
-        elif k == 1:
-            for q in range(4): 
-                b = p+V(m.rnd.uniform(-.4, .4), 0, m.rnd.uniform(-.4, .4)); h = m.rnd.uniform(.6, 1.3); m.bar(b, b+n*h, .4, .4, c, part=pt); m.bar(b+n*h*.98, b+n*(h+.05), .22, .22, '#3a1030', part=pt)
-        else: m.ball(p+n*.2, (.6, .5, .6), .26, lambda u, a, p: c if m.rnd.random() > .25 else mix(c, '#ffffff', .45), part=pt)
-    return m
+    v = Vox('Hammerhead', .4, (-38, 38), (-18, 36), (-34, 40)); C = v.C
+    B, B2, B3, W, W2, K, T, RD, Y = C('#0f8fe0'), C('#0a63bd'), C('#25c3f5'), C('#f2fbff'), C('#bfe3f2'), C('#0d1530'), C('#ffffff'), C('#e0143c'), C('#ffe11a', True)
+    v.joint('Jaw', (0, -5, -8), (1, 0, 0), 4, .9); v.joint('FinL', (8, -3, -4), (0, 0, 1), 6, .8, mirror=True); go = swim(v, [9, 19, 28], 4.5, .8)
+    hide = v.mixc(['#0a63bd', '#0f8fe0', '#25a8f0'], .14, 4, [.3, .8])
+    def body(c): k = c.a if hasattr(c, 'a') else 0*c.x; return pick((k < -8+5*sin(c.z*.45)) | (k > 188-5*sin(c.z*.45)), W, (c.y > 7) & (np.floor(c.z/3) % 3 == 0), B2, hide(c))
+    v.tube([(0, 1, -30), (0, 1, -20), (0, 2, -4), (0, 1, 14), (0, 2, 32)], lambda u: (prof((0, 6), (.2, 8), (.45, 9.8), (.75, 5), (1, 2.2))(u), prof((0, 5.5), (.2, 8), (.45, 10.5), (.75, 5.6), (1, 2.6))(u)), body, e=2.5)
+    v.tube([(0, 3, -29), (14, 3, -29), (26, 3.4, -25), (29, 3.6, -24)], lambda u: (prof((0, 6), (.6, 5), (1, 5.4))(u), prof((0, 4.6), (.6, 3.8), (1, 4.6))(u)), lambda c: pick(c.y < 1, W, hide(c)), e=3)
+    for i in range(6): v.box((1+i*4, 2, -35+i*.85), (3.6+i*4, 5, -28), B3)
+    v.box((27, 0, -29), (32, 8, -19), B2); v.stamp(['.kkkkkkk.', 'kkkkkkkkk', 'kyykkyyyk', 'kyyykyyyk', '.kyykyyk.', '..kkkkk..'], dict(k=K, y=Y), 7, -28); v.fin([(-31, 11), (-17, 7), (-17, 9), (-31, 14)], B2, at=30, thick=2.6)
+    # mouth under the hammer
+    v.box((-7, -13, -27), (7, -2, -8), W); v.ell((0, -9, -17), (8, 6, 11), W, e=3)
+    v.cut(lambda c: (c.x < 6) & (c.y < -3-(c.z+27)*.0) & (c.y > -9+(c.z+27)*.2) & (c.z < -9)); v.cut(lambda c: (c.y < -3) & (c.y > -9+(c.z+27)*.2) & (c.z < -11)); v.paint(lambda c: (c.y < -1) & (c.y > -11) & (c.z > -28) & (c.z < -6) & (c.x < 6), RD)
+    v.repart(lambda c: (c.y < -9+(c.z+27)*.2) & (c.z < -9) & (c.z > -30), 'Jaw')
+    for x in (1.5, 4.5, 7): [v.box((x-1.4, -7, z), (x+.6, -3, z+1.7), T) for z in ((-26, -23) if x < 6 else (-25, -21.5, -18, -14.5))]; [v.box((x-1.4, -9.5, z+1), (x+.6, -6.4, z+2.7), T, part='Jaw') for z in ((-26,) if x < 6 else (-25, -21.5, -18))]
+    v.paint(lambda c: (c.x > 5) & (np.abs(c.y-1) < 5) & (np.floor(c.z) % 3 == 0) & (c.z > -14) & (c.z < -5), K)
+    f = lambda c: pick(c.e < 2, B2, np.floor((c.p+c.q)/5) % 2 == 0, B, C('#0d7ad0'))
+    v.fin([(-6, 9), (2, 26), (7, 28), (7, 20), (9, 8)], f, thick=2); v.fin([(28, 2), (34, 20), (39, 22), (37, 8), (34, 1)], f, thick=1.6); v.fin([(29, 3), (33, -10), (38, -11), (35, 1)], f, thick=1.6); v.fin([(18, 4), (22, 11), (25, 11), (25, 4)], f, thick=1); v.fin([(16, -2), (20, -8), (24, -8), (23, -1)], f, thick=1)
+    v.fin([(6, -10), (24, 0), (30, 5), (22, 5), (7, 3)], lambda c: pick(c.e < 2, B2, B), at=1, slope=(-.42, 0), thick=1.8, plane='y', part='FinL')
+    # neon reef on its back
+    cs = [('#ff2f8e', '#ff3f9a'), ('#ff9a00', '#ffb52e'), ('#8f2bff', '#a44bff'), ('#12c79a', '#2affc4')]
+    for i, (x, z) in enumerate(((3, -16), (7, -12), (1, -10), (6, -7), (3, 9), (4, 13), (1, 15), (8, -16))):
+        a, b = C(cs[i % 4][0]), C(cs[i % 4][1], True); h = [6, 3, 11, 2, 5, 2, 8, 3][i]; y = 8 if z < 9 else 5; v.box((x-1, y-4, z-1), (x+1, y+h, z+1), a); v.box((x-1, y+h, z-1), (x+1, y+h+2, z+1), b)
+        if i % 2 == 0: v.box((x+1, y+h-4, z-1), (x+3, y+h-2, z+1), a); v.box((x+3, y+h-4, z-1), (x+5, y+h, z+1), a); v.box((x+3, y+h, z-1), (x+5, y+h+1, z+1), b)
+    go(); return v.finish()
 
 # ---------------------------------------------------------------- 3 KELP FOREST
 def kelp_bass():
-    G, D, Y = '#7f9a3a', '#43602b', '#e9d98a'
-    L = Loft([(0, -.1, -3.4), (0, .1, -1.6), (0, .1, .8), (0, 0, 3.2)], [(0, .35), (.12, .75), (.36, 1.08), (.7, .68), (1, .28)], [(0, .4), (.12, .95), (.36, 1.6), (.7, 1.05), (1, .5)])
-    def col(u, a, p):
-        if a < -25 or a > 205: return Y
-        if p[1] > .5 and (int(u*17)+int(p[1]*2.3)) % 3 == 0: return '#dfe08c'
-        return mix(G, D, .4+p[1]/1.8)
-    ray = lambda u, v: mix(D, '#a9b84e', v) if int(u*16) % 2 else mix('#5c7a30', '#c5c860', v)
-    m = fish('KelpBass', 13, L, col, .24,
-        tail=[([(0, -.45, 3.0), (0, .45, 3.0)], [(0, -1.35, 4.9), (0, -.6, 4.65), (0, .6, 4.65), (0, 1.35, 4.9)], 9, 7, ray)],
-        dorsal=[([(0, 1.2, .9), (0, .85, 2.1)], [(0, 2.5, 1.7), (0, 1.6, 2.9)], 7, 5, ray)],
-        anal=[([(0, -1.15, .8), (0, -.8, 1.9)], [(0, -2.2, 1.5), (0, -1.5, 2.5)], 6, 4, ray), ([(0, -1.4, -1.2), (0, -1.45, -.6)], [(0, -2.4, -.5), (0, -2.35, .1)], 3, 5, ray)],
-        pect=((1.0, -.35, -1.0), [(1.0, 0, -1.1), (1.0, -.7, -.9)], [(1.9, .1, .3), (2.0, -.7, .4), (1.6, -1.2, .1)], 6, 6, ray),
-        eye=dict(p=(.7, .42, -2.35), n=(.9, .15, -.4), r=.52, iris='#ffb52e', k=9, pupil=.45))
-    for i in range(9):                                   # spiny dorsal
-        t = i/8; b = V(0, 1.2+.42*sin(pi*(.25+t*.6)), -1.7+t*2.5); m.spike(b-V(0, .2, 0), (0, 1, .35), 1.0+.75*sin(pi*(.15+.75*t)), .3, .16, '#c5c860')
-        if i < 8: m.box(b+V(0, .42, .2), (.08, .75, .34), '#5c7a30', pitch=18)
-    for sx in (-1, 1): m.bar((sx*.24, -.42, -3.45), (sx*.72, -.5, -2.5), .2, .24, '#2e4420')
-    m.box((0, -.5, -3.36), (.5, .2, .3), '#c9b968')
-    def side():                                          # draped kelp
-        for i in range(3):
-            z = -.6+i*.85; m.rod([(.5, 1.45-.1*i, z), (1.25, .9, z+.1), (1.32, -.3, z+.3), (1.15, -1.3-.3*i, z+.8)], .13, .07, 9, '#2f8a4a', part=part_z(m, z+.2))
-            for q in range(4): m.spike((1.3, .7-q*.55, z+.12+.1*q), (.55, -.5, .7), .8, .4, .1, '#4fc46a', up=(1, 0, 0), part=part_z(m, z+.2))
-    m.mirror(side)
-    return m
+    v = Vox('KelpBass', .25, (-16, 16), (-16, 22), (-22, 26)); C = v.C
+    G, G2, L, CR, K, W, O, A = C('#5fae1e'), C('#3c8420'), C('#b6f03c'), C('#fff0a0'), C('#17131f'), C('#ffffff'), C('#ff9d00'), C('#17c45a')
+    v.joint('FinL', (8, -2, -5), (0, .3, 1), 14, 1.2, mirror=True); v.joint('Jaw', (0, -4, -12), (1, 0, 0), 6, 1.1); go = swim(v, [6, 14], 7, 1.1)
+    body = lambda c: pick(c.y < -4, CR, (c.y > 1) & (np.floor(c.z/4) % 2 == 0) & (noise(c.x, c.y, c.z, .3, 2) > .4), G2, (c.y > 7), G2, np.abs(c.y+2.5) < 1.2, L, G)
+    v.ell((0, 0, -4), (8.6, 11, 15), body, e=2.5); v.tube([(0, 0, 6), (0, 0, 17)], prof((0, 7.4), (1, 3.4)), body)
+    v.ell((0, -6, -13), (7.4, 4.4, 9.5), CR, e=2.8); v.cut(lambda c: (c.z < -12) & (c.y < -3) & (c.y > -6)); v.paint(lambda c: (c.z < -11) & (c.y < -1) & (c.y > -8) & (c.x < 5) & (c.z > -20), C('#c8203a')); v.repart(lambda c: (c.y < -5.9) & (c.z < -11), 'Jaw')
+    r = lambda c: pick(c.e < 1.5, L, np.floor(c.p/2) % 2 == 0, G2, G); r2 = lambda c: pick(c.e < 1.5, L, np.floor(c.q/2) % 2 == 0, G2, G)
+    v.fin([(-9, 8), (-9, 13), (-7, 11), (-6, 17), (-4, 13), (-3, 19), (-1, 14), (0, 19), (2, 13), (3, 17), (6, 12), (12, 14), (12, 4)], r); v.fin([(15, -3), (15, 3), (20, 9), (25, 10), (22, 0), (25, -10), (20, -9)], r2); v.fin([(2, -8), (5, -14), (10, -14), (12, -5)], r)
+    v.fin([(7, -7), (14, -4), (15.5, 2), (7, 0)], r2, at=0, slope=(-.35, 0), thick=1.3, plane='y', part='FinL')
+    v.stamp(['.kkkkk.', 'koooook', 'kowwkok', 'kowwkok', 'kokkkok', 'koooook', '.kkkkk.'], dict(k=K, w=W, o=O), 7, -14)
+    for z, h in ((-2, -12), (4, -8)):                                                                 # kelp wrapped around it
+        c = v.reg((-16, h, z), (16, 14, z+3)); sh = np.zeros_like(c.y, bool); F = v.G[c.sl] > 0
+        for a in (0, 1, 2):
+            q = np.zeros_like(F); 
+            if a == 0: q[1:] |= F[:-1]; q[:-1] |= F[1:]
+            if a == 1: q[:, 1:] |= F[:, :-1]
+            sh |= q
+        v.put(c, sh & ~F & (c.y > h) & (c.z > z) & (c.z < z+3) & (c.y < 13), lambda c: pick(np.floor(c.y/2) % 2 == 0, A, C('#0fa048')))
+        for y in (6, -1, -6): v.fin([(z, y), (z+5, y+1), (z+9, y-3), (z+3, y-3)], A, at=8.4 if abs(y) < 5 else 7, thick=1.2)
+    go(); return v.finish()
 
 def kelp_dragon():
-    m = Model('KelpDragon', 17)
-    G1, G2, G3, LT, AU, AM = '#1f8f52', '#0f5a3f', '#46c464', '#b6ee6a', '#e9b93a', '#ffd45e'
-    P = curve([(0, 9.2, -7.2), (0, 7.4, -5.2), (0, 4.4, -3.6), (0, 3.6, 0), (0, 5.4, 4), (0, 5.2, 8), (0, 2.6, 11), (0, 2.8, 15), (0, 5.6, 17.8)])
-    L = Loft(P, [(0, 1.0), (.12, 1.15), (.3, 1.75), (.5, 1.6), (.75, .95), (1, .14)], [(0, 1.05), (.12, 1.25), (.3, 1.95), (.5, 1.75), (.75, 1.0), (1, .14)], up=(0, 1, .35))
-    cuts = [('Seg1', .36), ('Seg2', .54), ('Seg3', .70), ('Seg4', .85)]; par = 'Body'
-    for i, (n, u) in enumerate(cuts): m.joint(n, P(u), (0, 1, 0), 7+2*i, .5, -.9*i, par); par = n
-    def part(u):
-        r = 'Body'
-        for n, c in cuts:
-            if u >= c: r = n
-        return r
-    def under(a): return a < -48 or a > 228
-    m.loft(L, .5, lambda u, a, p: (AU if int(u*46) % 2 else AM) if under(a) else mix(G2, G1, .3+m.rnd.random()*.7), part=part)
-    m.scales(L, .05, .97, 40, -42, 222, .85, lambda u: 1.7-.9*u, lambda u, a, p: (LT if m.rnd.random() < .12 else mix(G2, G3, m.rnd.random())), lift=.3, part=part)
-    def leaf(p, d, ln, w, c, part, up=(0, 0, 1), n=7):     # frond: stem + blades both sides
-        d = norm(d); q = norm(np.cross(d, up)); T = lambda t: p+d*ln*t+V(0, -.18*ln*t*t, 0)
-        m.rod(T, .16, .06, n, AU, part=part)
-        for i in range(n):
-            t = (i+.6)/n; k = w*sin(pi*(.2+.75*t))
-            for s in (-1, 1): m.spike(T(t), q*s+d*.8, k, w*.42, .14, mix(c, LT, t*.7), up=np.cross(q, d), part=part)
-    # dorsal sail of fronds + side fronds
-    for i in range(17):
-        u = .1+i*.052; p, n, t, _ = L.at(u, 90); leaf(p-n*.2, n+t*.75, 4.0*sin(pi*(.18+.75*i/17))+.9, 1.9-.04*i, G3 if i % 2 else G1, part(u), up=(1, 0, 0))
-    def side():
-        for i in range(9):
-            u = .2+i*.085; p, n, t, _ = L.at(u, 12); leaf(p-n*.2, n*1.0+t*.8+V(0, .1, 0), 3.9-.26*i, 1.9-.1*i, G1 if i % 2 else G3, part(u), up=(0, 1, 0))
-        # limbs with golden claws
-        for u, nm, dz in ((.3, 'LegL0', -1), (.6, 'LegL1', 1)):
-            c, n, t, _ = L.at(u, -20); N = m.joint(nm, c, (1, 0, 0), 9, .5, dz, part(u))
-            K = Loft([c-n*.5, c+V(1.5, -.7, .6), c+V(1.9, -2.3, -.5), c+V(2.0, -3.3, -1.0)], [(0, .95), (.4, .75), (.8, .45), (1, .5)]); m.loft(K, .36, lambda u, a, p: mix(G1, G2, m.rnd.random()), part=N)
-            m.scales(K, .02, .55, 5, 0, 360, .7, 1.0, lambda u, a, p: mix(G1, LT, m.rnd.random()*.6), part=N)
-            f = K.P(1)
-            for q in (-1, 0, 1): m.rod([f, f+V(q*.55, -.15, -.7), f+V(q*.8, -.55, -1.2)], .24, .2, 3, G1, part=N); m.spike(f+V(q*.8, -.45, -1.1), (q*.15, -.75, -.7), 1.0, .36, .36, AM, part=N)
-    m.mirror(side)
-    # head -------------------------------------------------------------------
-    m.joint('Head', P(.03), (1, 0, 0), 5, .5); h = 'Head'; o = P(0)+V(0, .45, -.2)
-    S = Loft([o+V(0, .3, 1.1), o+V(0, .5, -.5), o+V(0, .1, -2.3), o+V(0, 0, -4.3)], [(0, .9), (.25, 1.6), (.55, 1.05), (.88, .95), (1, .5)], [(0, .9), (.25, 1.35), (.55, .75), (.88, .68), (1, .35)], e=2.5)
-    m.loft(S, .34, lambda u, a, p: '#6b1230' if a < -40 or a > 220 else mix(G2, G1, m.rnd.random()) if (int(u*18)) % 4 else G3, part=h)
-    J = Loft([o+V(0, -1.35, -3.9), o+V(0, -1.45, -2.2), o+V(0, -.75, .2)], [(0, .35), (.2, .75), (1, 1.05)], [(0, .2), (.3, .36), (1, .55)], e=2.5)
-    m.joint('Jaw', o+V(0, -.5, .2), (1, 0, 0), 5, .5, .6, 'Head'); m.loft(J, .32, lambda u, a, p: '#c23a55' if 30 < a < 150 else AU, part='Jaw')
-    for i in range(9): 
-        for sx in (-1, 1):
-            p, *_ = S.at(.97-.065*i, -90+sx*50); m.spike(p+V(0, .15, 0), (0, -1, -.1), .95 if i in (1, 5) else .5, .26, .2, '#fffdf0', part=h, j=.03)
-            p, *_ = J.at(.04+.075*i, 90-sx*60); m.spike(p-V(0, .1, 0), (0, 1, -.1), .8 if i == 2 else .42, .24, .2, '#fffdf0', part='Jaw', j=.03)
-    def hs():
-        m.eye(o+V(1.22, .82, -1.15), (.8, .12, -.6), .58, '#ffe14a', glow=True, k=9, white=None, pupil=.36, slit=True, rim='#07301f', part=h)
-        m.bar(o+V(.55, 1.05, -2.15), o+V(1.75, 1.75, -.3), .5, .6, G2, part=h); m.bar(o+V(.6, 1.35, -2.1), o+V(1.7, 2.05, -.3), .28, .4, AU, part=h)
-        # antlers
-        A = [o+V(.75, 1.4, .2), o+V(1.5, 3.2, 1.2), o+V(2.6, 4.7, 1.3), o+V(2.8, 6.4, .5)]
-        m.rod(A, .36, .1, 13, lambda t: AU if int(t*13) % 3 else AM, part=h); f = curve(A)
-        for t, d in ((.35, (1, .9, -.3)), (.6, (-.6, 1, -.7)), (.72, (1, .6, .5))): b = f(t); d = norm(d); m.rod([b, b+d*.9, b+d*1.3+V(0, .8, 0)], .2, .07, 5, AM, part=h)
-        # mane of leaf shards
-        for i in range(34):
-            a = math.radians(m.rnd.uniform(-60, 90)); b = o+V(1.35*cos(a), .3+1.35*sin(a), .4+m.rnd.random()*1.3)
-            m.spike(b, V(cos(a)*1.0, sin(a)*.9, 1.1), m.rnd.uniform(1.5, 2.9), .75, .24, m.rnd.choice([G1, G3, LT, G2, G3]), up=(cos(a), sin(a), 0), part=h)
-        for q in (0, 1): m.rod([o+V(.8, -.1, -3.9), o+V(2.2, .5-q*.9, -5.2), o+V(3.4, -.6-q, -4.2), o+V(4.0, -2.2-q*.8, -2.6)], .14, .05, 13, AM, part=h)
-        m.box(o+V(.42, .62, -4.15), (.42, .34, .5), G3, part=h); m.box(o+V(.45, .55, -4.42), (.2, .16, .1), '#07301f', part=h)
-    m.mirror(hs)
-    for i in range(3): 
-        for a in range(0, 360, 60): m.spike(o+V(0, 1.95, -.7)+V(.16*cos(a), 0, .16*sin(a)), V(.35*cos(math.radians(a)), 1, .35*sin(math.radians(a))), 1.1, .34, .3, ('#7dffcf', True), part=h) if i == 0 else None
-    # tail tuft
-    e = P(1)
-    for i in range(9): a = (i-4)*20; leaf(e, V(sin(math.radians(a))*.9, 1.0, .7+cos(math.radians(a))*.5), 3.6-abs(i-4)*.3, 1.3, G3 if i % 2 else LT, 'Seg4', up=(0, .3, 1))
-    return m
+    v = Vox('KelpDragon', .4, (-30, 30), (0, 78), (-46, 66)); C = v.C
+    G, G2, G3, L, A, A2, K, W, RD, N = C('#0fb04a'), C('#0a7a3f'), C('#3bdc4a'), C('#b8ff3c'), C('#ffb800'), C('#ffe04a'), C('#0c1f1c'), C('#ffffff'), C('#d81840'), C('#5dffc8', True); Y = C('#fff02a', True)
+    P = curve([(0, 48, -31), (0, 41, -24), (0, 28, -17), (0, 22, -5), (0, 27, 10), (0, 28, 24), (0, 19, 36), (0, 18, 48), (0, 27, 60)]); U = [.42, .55, .68, .80]
+    par = 'Body'
+    for i, u in enumerate(U): par = v.joint(f'Seg{i+1}', P(u), (0, 1, 0), 3.5+i, .5, -.8*i, par)
+    v.joint('Head', P(.03), (1, 0, 0), 3, .5); v.joint('Jaw', (0, 47, -31), (1, 0, 0), 4, .5, .5, 'Head')
+    part = lambda u: np.array(['Body', 'Seg1', 'Seg2', 'Seg3', 'Seg4'])[np.searchsorted(U, u)]
+    rad = prof((0, 6), (.15, 7), (.32, 10), (.55, 8.6), (.78, 5.4), (1, 2))
+    sc = lambda c: (np.floor(c.u*34+np.floor(np.abs(c.a-90)/26)*.5) % 2 == 0)
+    body = lambda c: pick((c.a < -42) | (c.a > 222), pick(np.floor(c.u*44) % 2 == 0, A, A2), np.abs(c.a-90) < 24, G2, (np.abs(np.abs(c.a-90)-78) < 9) & (np.floor(c.u*40) % 3 != 0), N, sc(c), G, G3)
+    v.tube(P, rad, body, e=2.4, part=part)
+    leaf = lambda c: pick(c.e < 1.5, L, G3)
+    for i in range(15):                                                                               # leaf sail along the spine
+        u = .1+i*.062; p = P(u); r = float(rad(u)); h = 11*math.sin(pi*(.22+.7*i/15))+2; z, y = p[2], p[1]+r-2; v.fin([(z-3, y-1), (z+.5, y+h*.55), (z+5, y+h), (z+5, y+h*.4), (z+4, y-1)], leaf if i % 2 else (lambda c: pick(c.e < 1.5, G3, G)), thick=1, part=str(part(np.array(u))))
+    for i in range(6):                                                                                # side fronds
+        u = .3+i*.1; p = P(u); r = float(rad(u)); x = r-2; w = 14-i*1.4; v.fin([(x, p[2]-3), (x+w*.6, p[2]), (x+w, p[2]+7), (x+w*.45, p[2]+6), (x, p[2]+3)], leaf, at=p[1]+1-.12*x, slope=(.2, 0), thick=1, plane='y', part=str(part(np.array(u))))
+    for u, nm, z1 in ((.3, 'LegL', -15), (.6, 'HindL', 24)):                                                # legs, claws
+        p = P(u); v.joint(nm, (7, p[1]-3, p[2]), (1, 0, 0), 3, .5, 0 if nm == 'LegL' else 2, str(part(np.array(u))), mirror=True); v.tube([(6, p[1]-1, p[2]), (12, p[1]-7, p[2]+1), (13, 9, p[2]-3), (13, 3, p[2]-5)], prof((0, 6.4), (.4, 5), (.75, 3.4), (1, 3.6)), lambda c: pick((c.u > .2) & (c.u < .55) & (np.floor(c.y/3) % 2 == 0), G3, G), part=nm)
+        for x in (9.5, 13, 16.5): v.box((x-1.5, 0, p[2]-10), (x+1.5, 4, p[2]-3), G2, part=nm); v.box((x-1, 0, p[2]-13), (x+1, 2, p[2]-9), A2, part=nm)
+        v.fin([(p[2]-1, 12), (p[2]+9, 19), (p[2]+5, 9)], leaf, at=13, thick=1, part=nm)
+    # head
+    H = 'Head'; v.ell((0, 52, -34), (10, 8.6, 9), lambda c: pick(c.y > 57, G2, G), e=2.9, part=H); v.box((-7, 48, -46), (7, 55, -36), G, part=H); v.box((-5, 55, -45), (5, 57, -36), G2, part=H); v.box((3, 54, -46), (7, 57, -42), G3, part=H); v.box((4, 54, -47), (6, 56, -45), K, part=H)
+    v.box((-7, 46, -46), (7, 48.5, -30), RD, part=H); v.box((-6, 40, -45), (6, 44, -29), A, part='Jaw'); v.box((-5, 43, -44), (5, 44.9, -29), RD, part='Jaw'); v.box((-7, 40, -34), (7, 47, -28), G2, part='Jaw')
+    for i in range(5): z = -45.5+i*3; v.box((5, 43 if i in (0, 2) else 44, z), (7, 48, z+2), W, part=H); v.box((4, 44, z+1.2), (6, 46.4, z+2.8), W, part='Jaw')
+    for x in (1, 3.6): v.box((x-1, 44, -46), (x+.8, 48, -44), W, part=H)
+    v.stamp(['kkkkk...', 'kyykkkkk', 'kyyykyyk', '.kyykyyk', '..kkkkk.'], dict(k=K, y=Y), 56, -41, part=H); v.fin([(-44, 56), (-30, 63), (-28, 60), (-43, 54)], A, at=9, thick=2, part=H)
+    v.tube([(5, 58, -32), (8, 66, -28), (13, 71, -26), (13, 78, -30)], prof((0, 2.2), (1, 1.3)), lambda c: pick(np.floor(c.u*10) % 3 == 0, A2, A), part=H); v.tube([(8, 66, -28), (5, 71, -32), (5, 75, -34)], 1.3, A2, part=H); v.tube([(12, 70, -26), (19, 73, -23), (20, 77, -22)], 1.3, A2, part=H)
+    for i, (y, z, w, l) in enumerate(((59, -30, 6, 12), (55, -29, 9, 15), (50, -28, 9.5, 14), (45, -26, 8, 10))): v.fin([(w-4, z-2), (w+l*.55, z+5), (w+l*.8, z+l), (w+2, z+l*.8), (w-4, z+7)], leaf if i % 2 else (lambda c: pick(c.e < 1.5, L, G)), at=y, slope=(.25, 0), thick=1.2, plane='y', part=H)
+    v.tube([(6, 50, -45), (13, 52, -46), (19, 46, -41), (23, 36, -36)], .9, A2, part=H); v.box((-2, 59, -41), (2, 64, -37), N, part=H); v.box((-1, 64, -40), (1, 67, -38), N, part=H)
+    e = P(1); [v.fin([(e[2]-3, e[1]-1), (e[2]+a, e[1]+b), (e[2]+2, e[1]+2)], leaf, thick=1.4, part='Seg4') for a, b in ((-5, 14), (3, 16), (6, 9))]
+    return v.finish()
 
 # ---------------------------------------------------------------- 4 DEEP BLUE
 def tuna():
-    N, B, S, Y = '#14305f', '#2568c4', '#dfe9f2', '#ffd21f'
-    L = Loft([(0, 0, -4.4), (0, .05, -2), (0, 0, 1.2), (0, 0, 4.5)], [(0, .12), (.1, .6), (.36, 1.15), (.72, .6), (.95, .17), (1, .2)], [(0, .14), (.1, .75), (.36, 1.55), (.72, .8), (.95, .2), (1, .24)])
-    def col(u, a, p):
-        if abs(p[1]-.32) < .15 and .2 < u < .9: return '#57c7ff'
-        if p[1] > .3: return mix(B, N, (p[1]-.2)/.9)
-        return mix('#aebfd4', S, -p[1]+.3) if (int(u*30)+int(p[1]*4)) % 6 else '#b9cadb'
-    f = lambda u, v: mix(N, '#0d1f40', v)
-    ye = lambda u, v: mix('#ffb400', Y, v)
-    m = fish('Tuna', 19, L, col, .26,
-        tail=[([(0, .1, 3.8), (0, 0, 5.1)], [(0, 2.6, 6.2), (0, 2.8, 6.7)], 6, 9, f, .22), ([(0, -.1, 3.8), (0, 0, 5.1)], [(0, -2.6, 6.2), (0, -2.8, 6.7)], 6, 9, f, .22)],
-        dorsal=[([(0, 1.4, -1.5), (0, 1.35, .2)], [(0, 2.9, -.7), (0, 1.8, .5)], 8, 5, f), ([(0, 1.2, .5), (0, 1.05, 1.1)], [(0, 3.0, 2.2), (0, 2.8, 2.4)], 3, 8, ye)],
-        anal=[([(0, -1.2, .6), (0, -1.05, 1.2)], [(0, -3.0, 2.3), (0, -2.8, 2.5)], 3, 8, ye), ([(0, -1.4, -1.5), (0, -1.45, -1)], [(0, -2.2, -.7), (0, -2.1, -.4)], 3, 4, f)],
-        pect=((1.05, -.1, -1.4), [(1.0, .1, -1.6), (1.1, -.35, -1.2)], [(2.0, -.5, 1.3), (1.9, -.75, 1.2)], 4, 9, f),
-        eye=dict(p=(.58, .2, -3.35), n=(.93, .08, -.32), r=.46, iris='#57c7ff', k=9, pupil=.45))
-    for i in range(7):
-        z = 1.7+i*.38; y = .98-.12*i
-        for s in (-1, 1): m.spike((0, s*(y-.12), z), (0, s, .8), .5, .3, .12, Y, up=(1, 0, 0), part=part_z(m, z))
-    for sx in (-1, 1): m.bar((sx*.18, -.2, -4.3), (sx*.6, -.38, -3.3), .16, .14, '#0d1f40'); m.box((sx*.3, 0, 4.2), (.35, .14, .8), N, part='Tail2')
-    return m
+    v = Vox('Tuna', .27, (-15, 15), (-18, 20), (-24, 30)); C = v.C
+    N, B, S, S2, Y, K, W, CY = C('#1238b8'), C('#0f5cf0'), C('#e6f2ff'), C('#b4cdee'), C('#ffd400'), C('#17131f'), C('#ffffff'), C('#19e0ff', True)
+    v.joint('FinL', (8, -1, -4), (0, .3, 1), 8, 1.4, mirror=True); go = swim(v, [6, 14, 21], 5, 1.5)
+    body = lambda c: pick((np.floor(c.y) == 1) & (c.z > -8), CY, c.y > 5.5, N, c.y > 1, B, c.y > -5, S, S2)
+    v.tube([(0, 0, -21), (0, 0, -12), (0, 0, 0), (0, 0, 14), (0, 0, 25)], lambda u: (prof((0, 3.2), (.16, 6.6), (.42, 8.8), (.75, 4.6), (1, 1.8))(u), prof((0, 3.6), (.16, 8), (.42, 11), (.75, 5.6), (1, 2))(u)), body, e=2.4)
+    f = lambda c: pick(c.e < 1.4, C('#0c2688'), N); y = lambda c: pick(c.e < 1.2, C('#ffef6a'), Y)
+    v.fin([(-8, 8), (-5, 18), (-1, 14), (3, 13), (3, 7)], f); v.fin([(4, 7), (12, 18), (14, 17), (10, 5)], y); v.fin([(4, -7), (12, -17), (14, -16), (10, -4)], y)
+    v.fin([(22, 0), (28, 14), (30, 15), (28, 0), (30, -15), (28, -14)], f, thick=1.2); v.box((0, -1, 20), (4, 1, 27), N)
+    for z, h in ((14, 6), (17, 5), (20, 4)): v.box((-1, h-3, z), (1, h+1, z+2), Y); v.box((-1, -h-1, z), (1, -h+3, z+2), Y)
+    v.fin([(7, -7), (15, 6), (14, 9), (7, -1)], f, at=-1, slope=(-.25, 0), thick=1.3, plane='y', part='FinL')
+    v.stamp(['.kkkkk.', 'kwwwwwk', 'kwkkkkk', 'kwkwwkk', 'kwkwwkk', 'kwkkkkk', '.kkkkk.'], dict(k=K, w=W), 5, -18); v.paint(lambda c: (c.z < -16) & (np.floor(c.y) == -3), K)
+    go(); return v.finish()
 
 def megalodon():
-    m = Model('Megalodon', 23); pz = swim_rig(m, 4, 13, 7, 13, .5)
-    A, B, BL, GL, ST = '#46536e', '#28324a', '#c9d3dc', ('#3df0ff', True), '#7a8597'
-    L = Loft([(0, .9, -14.5), (0, 1.0, -10), (0, .6, -3), (0, .3, 7), (0, .6, 17)], [(0, .7), (.07, 2.1), (.2, 3.5), (.4, 4.1), (.68, 2.4), (.9, .8), (1, .6)], [(0, .6), (.07, 1.6), (.2, 3.1), (.4, 4.3), (.68, 2.6), (.9, .9), (1, .75)])
-    scars = [(.45, 26, .20, 1.0), (.50, 24, .20, -.9), (.66, 26, .18, .9), (.70, 22, .16, -.8), (.80, 15, .12, .8)]
-    def ex(u, a, p):
-        aa = a if a < 90 else 180-a
-        if .285 < u < .4 and (u*48) % 1 < .3 and -25 < aa < 25: return '#141a29'
-        for c, ang, ln, k in scars:
-            t = (u-c)/ln
-            if abs(t) < .5 and abs(aa-ang-k*t*34-5*sin(t*16)) < 4.6: return GL
-        return None
-    fin = lambda u, v: None if v > .9 and int(u*9) % 3 == 1 else mix(B, '#161d2e', v)
-    J = Loft([(0, -3.3, -12.2), (0, -3.9, -9.6), (0, -3.0, -5.2)], [(0, 1.1), (.2, 2.2), (1, 3.0)], [(0, .35), (.35, .85), (1, 1.4)])
-    shark(m, L, .56, lambda u, p: mix(A, B, .25+p[1]/6+m.rnd.random()*.25), lambda u, p: BL if m.rnd.random() > .15 else '#aab6c4', (.055, .29, 62), (J, .62, lambda u, p: BL if p[1] < -3.6 else ST),
-        tail=[([(0, .9, 13.6), (0, .6, 18.2)], [(0, 9.4, 21.6), (0, 10.6, 23.6)], 10, 16, fin, .9), ([(0, .1, 14.2), (0, .6, 18.2)], [(0, -6.0, 20.0), (0, -5.2, 21.8)], 9, 11, fin, .9)],
-        fins=dict(mid=[([(0, 4.1, -5.4), (0, 4.6, -1), (0, 3.6, 3.8)], [(0, 10.6, 1.6), (0, 11.8, 3.2), (0, 9.8, 5.4)], 13, 14, fin, 1.1), ([(0, 2.0, 8.4), (0, 1.8, 10.4)], [(0, 4.4, 11), (0, 4.1, 12.2)], 4, 6, fin, .6), ([(0, -1.9, 8), (0, -1.6, 10)], [(0, -4.2, 10.8), (0, -3.9, 12)], 4, 6, fin, .6)]),
-        teeth=(1.5, .78), line=-16, part=lambda u: pz(L.P(u)[2]), extra=ex, gum='#8e2440')
-    # stone armour plates along the spine
-    for i in range(46):
-        u = .1+.55*m.rnd.random(); a = 90+m.rnd.uniform(-48, 48); p, n, t, d = L.at(u, a)
-        q = norm(t+n*.22); X = norm(np.cross(n, q)); m.add(p+n*.12, np.column_stack([X, np.cross(q, X), q]), (m.rnd.uniform(1.0, 1.7), .5, m.rnd.uniform(1.1, 2.0)), m.rnd.choice([ST, '#68748a', '#8b96a6', '#58647c']), part=pz(p[2]))
-    def side():
-        ep, en, _, _ = L.at(.17, 14); m.eye(ep+en*.1, (.84, .12, -.53), 1.0, '#3df0ff', glow=True, k=9, white=None, pupil=.3, slit=True, rim='#0b101c')
-        m.bar(ep+V(-.7, .6, -1.9), ep+V(.75, 1.75, 1.7), .9, 1.0, B); m.bar(ep+V(-.8, 1.15, -1.7), ep+V(.5, 2.3, 1.5), .6, .9, ST)
-        m.box((1.15, 1.7, -14.1), (.5, .35, .5), '#0b101c')
-        F = m.joint('FinL', (3.2, -1.3, -3), (0, 0, 1), 6, .5)
-        m.sheet([(2.7, -1.6, -6.6), (3.1, -1.8, 1.0)], [(12.2, -5.6, 2.2), (12.8, -5.9, 3.6), (11.0, -5.2, 4.8)], 13, 15, 1.0, fin, part=F, taper=.45)
-        m.sheet([(1.7, -2.3, 5), (1.7, -2.1, 7)], [(5.0, -4.6, 8.2), (4.5, -4.5, 9.4)], 4, 7, .55, fin, part='Tail1')
-        for i in range(10):                              # barnacles
-            u = .3+.4*m.rnd.random(); p, n, *_ = L.at(u, m.rnd.uniform(-10, 60)); r = m.rnd.uniform(.3, .55); m.spike(p-n*.1, n, r*1.2, r*1.6, r*1.6, '#e6e0cf', shape=TAPER, part=pz(p[2])); m.add(p+n*r*1.0, frame(n, (0, 0, 1)), (r*.6, .12, r*.6), '#3a3f4d', part=pz(p[2]))
-    m.mirror(side)
-    # broken harpoons trailing rope and a snapped chain
-    for u, a, ln in ((.36, 62, 5.2), (.47, 118, 4.4), (.58, 74, 4.0)):
-        p, n, t, _ = L.at(u, a); d = norm(n+t*.75); pt = pz(p[2]); e = p+d*ln
-        m.bar(p-d*.8, e, .34, .34, '#8a5a2e', part=pt); m.bar(p-d*.2, p+d*1.0, .5, .5, '#b9c3cf', part=pt)
-        m.rod([e, e+V(.5, .3, 1.6), e+V(-.3, -1.4, 3.2), e+V(.6, -1.8, 5)], .15, .12, 12, lambda t: '#d9bd84' if int(t*12) % 2 else '#b8955a', part=pt)
-        for i in range(4): m.box(e-d*(.3+i*.28), (.55, .2, .55), '#d9bd84', part=pt)
-    for i in range(22):
-        t = i/21; a = math.radians(200+t*330); u = .235; p, n, _, w = L.at(u, math.degrees(a))
-        m.add(p+n*.35, frame(w, n), (.62 if i % 2 else .34, 1.05, .34 if i % 2 else .62), '#8f9aa8')
-    # half a rowing boat still stuck in its teeth
-    for i in range(9):
-        for k in range(4):
-            if i > 6 and k % 2: continue
-            a = math.radians(-100+k*36); m.box((-3.4+i*.62, -1.45+.8*sin(a)-.2*abs(i-3)/4, -11.7+.95*cos(a)), (.66, .5, .22), '#b5482f' if k == 3 else ('#a06a38' if i % 2 else '#8a5a2e'), pitch=-90+math.degrees(a)+90, roll=-6)
-    return m
+    v = Vox('Megalodon', .52, (-40, 40), (-26, 44), (-46, 60)); C = v.C
+    D, D2, D3, W, W2, K, CY, CY2, RD, RD2, ST, ST2, WD, WD2 = C('#2a3566'), C('#1b2348'), C('#3d4c8c'), C('#eaf1ff'), C('#b3c2e6'), C('#0a0d1c'), C('#19f0ff', True), C('#0a7fd0'), C('#e01040'), C('#8c0a34'), C('#7d8bb8'), C('#5c6997'), C('#c2752e'), C('#8f4f1c')
+    v.joint('Jaw', (0, -5, -14), (1, 0, 0), 3.5, .5); v.joint('FinL', (13, -7, -6), (0, 0, 1), 5, .5, mirror=True); go = swim(v, [14, 28, 41], 4, .5)
+    hide = v.mixc(['#1b2348', '#2a3566', '#3d4c8c'], .1, 6, [.3, .78]); arm = v.mixc(['#5c6997', '#7d8bb8', '#97a5d0'], .3, 2)
+    def body(c):
+        aa = np.abs(c.a-90); w = 7*sin(c.z*.33)+4*sin(c.z*.77); vein = (np.abs(aa-66-w) < 4) & (c.z > -6) & (c.z < 38) | (np.abs(aa-74+w*.8) < 3.4) & (c.z > 4) & (c.z < 26)
+        return pick(vein, CY, (aa > 98+4*sin(c.z*.5)), pick(noise(c.x, c.y, c.z, .15, 1) > .66, W2, W), hide(c))
+    v.tube([(0, 6, -43), (0, 4, -34), (0, 2, -14), (0, 2, 12), (0, 3, 34), (0, 5, 48)], lambda u: (prof((0, 5), (.1, 11), (.3, 15.5), (.5, 15), (.78, 7), (1, 3))(u), prof((0, 5), (.1, 10), (.3, 15.5), (.5, 16), (.78, 7.6), (1, 3.4))(u)), body, e=2.6)
+    v.ell((0, -9, -25), (13.6, 13.5, 17), lambda c: pick(c.y < -4, W, hide(c)), e=2.9); v.ell((0, 6, -32), (12.5, 8, 14), lambda c: pick(c.y < 2, W, hide(c)), e=2.9)
+    # armour plates on the back
+    c = v.reg((-14, 8, -40), (14, 22, 34)); F = v.G[c.sl] > 0; sh = np.zeros_like(F); sh[:, 1:] |= F[:, :-1]; sh[1:] |= F[:-1]; sh[:-1] |= F[1:]; pl = (np.floor(c.z/7) % 2 == 0) & (c.x < 10-np.abs(np.floor(c.z/7))*.35) & (c.y > 9); v.put(c, sh & ~F & pl, arm)
+    # mouth
+    ty = lambda z: np.floor(-4+np.clip(-12-z, 0, 99)*.2); by = lambda z: np.floor(-7-np.clip(-12-z, 0, 99)*.34)
+    v.cut(lambda c: (c.z < -11) & (c.y < ty(c.z)) & (c.y > by(c.z))); v.repart(lambda c: (c.z < -13) & (c.y < by(c.z)), 'Jaw')
+    c = v.reg(v.lo+1, v.lo+np.array(v.n)-1); G = v.G[c.sl]; near = np.zeros_like(G, bool); e = (G == 0) & (c.z < -11) & (c.y < ty(c.z)) & (c.y > by(c.z)) & (c.x < 10.5)
+    for q in (1, -1): near |= np.roll(e, q, 1) | np.roll(e, q, 2)
+    v.put(c, near & (G > 0) & (c.z > -41), lambda c: pick(c.z > -16, RD2, c.x < 5, RD, C('#b80d3a')), only=True)
+    zs = [-15-i*4 for i in range(6)]; v.lip(ty, -1, zs, 5, C('#ffffff'), RD, 'Body', 3, [1, 5], (2, 5)); v.lip(by, 1, [z-2 for z in zs], 4, C('#fffbe0'), RD, 'Jaw', 3, [1, 5], (1, 4))
+    v.box((3, 7, -46.5), (5, 9, -42), K)
+    # eyes
+    v.stamp(['kkkkk.....', 'kkkkkkkkk.', 'kcckkkcckk', 'kccckkccck', '.kccckccck', '..kccccck.', '...kkkkk..'], dict(k=K, c=CY), 9, -32); v.fin([(-36, 10), (-19, 15), (-18, 11), (-35, 7)], ST2, at=12.6, thick=2.6)
+    v.paint(lambda c: (c.x > 11) & (c.y > -4) & (c.y < 5) & (np.floor(c.z/2) % 2 == 0) & (c.z > -12) & (c.z < -2), K)
+    f = lambda c: pick((np.abs(c.e-5) < .8) & (np.floor((c.p-c.q)/4) % 3 != 0), CY2, c.e < 2.4, D2, D)
+    v.fin([(-12, 14), (2, 37), (10, 42), (9, 30), (13, 12)], f, thick=2.6); v.fin([(44, 4), (52, 26), (60, 34), (57, 16), (53, 3)], f, thick=2.2); v.fin([(45, 6), (50, -14), (58, -18), (54, 4)], f, thick=2.2); v.fin([(28, 8), (34, 17), (38, 17), (38, 6)], f, thick=1.5); v.fin([(26, -3), (32, -12), (37, -12), (36, 0)], f, thick=1.5)
+    v.fin([(11, -16), (30, 0), (39, 10), (28, 9), (11, 5)], f, at=-1, slope=(-.4, 0), thick=2.4, plane='y', part='FinL')
+    # broken harpoons
+    v.tube([(6, 14, -4), (9, 24, 1), (12, 34, 6)], 1.2, WD, m=False); v.box((8, 22, -1), (12, 25, 3), C('#ffcf5a'), m=False); v.tube([(-7, 14, 12), (-10, 22, 16), (-13, 29, 20)], 1.2, WD, m=False); v.box((-12, 21, 14), (-8, 24, 18), C('#ffcf5a'), m=False)
+    go(); return v.finish()
 
 # ---------------------------------------------------------------- 5 SHIPWRECK
 def rusty_piranha():
-    R, D, O, ME = '#b4552a', '#6e3420', '#e0833a', '#76808c'
-    L = Loft([(0, 0, -2.5), (0, .25, -1.2), (0, .15, .6), (0, 0, 2.4)], [(0, .55), (.15, .95), (.42, 1.15), (.75, .65), (1, .28)], [(0, .6), (.15, 1.4), (.42, 1.95), (.75, 1.1), (1, .42)], e=2.3)
-    pal = {}
-    def col(u, a, p):
-        if u < .2 and -80 < ((a+90) % 360-180+90) and p[1] < -.1 and p[1] > -.75: return '#2a1210'
-        k = (int(u*6+20*(p[0] > 0)), int((p[1]+3)*1.1)); 
-        if k not in pal: pal[k] = m0.rnd.choice([R, R, O, ME, D, '#94452a', '#8a939c'])
-        return pal[k] if m0.rnd.random() > .12 else mix(pal[k], '#3fae8f', .55)
-    m0 = Model('x', 29)
-    f = lambda u, v: None if v > .75 and int(u*20) % 4 == 1 else (D if int(u*14) % 3 == 0 else mix(ME, R, v))
-    m = fish('RustyPiranha', 29, L, col, .25,
-        tail=[([(0, -.4, 2.2), (0, .4, 2.2)], [(0, -1.7, 3.8), (0, -.6, 3.5), (0, .6, 3.5), (0, 1.7, 3.8)], 9, 7, f)],
-        dorsal=[([(0, 1.9, -.6), (0, 1.3, 1.1)], [(0, 3.0, .3), (0, 2.1, 1.8)], 8, 5, f)],
-        anal=[([(0, -1.7, 0), (0, -1.0, 1.3)], [(0, -2.6, .8), (0, -1.7, 2.0)], 7, 4, f)],
-        pect=((1.1, -.4, -.6), [(1.1, 0, -.7), (1.1, -.7, -.5)], [(2.0, -.1, .5), (1.8, -1.1, .4)], 5, 5, f),
-        eye=dict(p=(.95, .72, -1.68), n=(.85, .08, -.5), r=.52, iris='#ff3b1f', glow=True, k=8, white='#ffd9a0', pupil=.26, brow=D, angry=24))
-    # riveted underbite
-    m.joint('Jaw', (0, -.6, -1.0), (1, 0, 0), 7, 1.6)
-    m.loft(Loft([(0, -.95, -3.0), (0, -1.05, -2.0), (0, -.9, -.8)], [(0, .75), (.4, 1.05), (1, 1.1)], [(0, .3), (.4, .45), (1, .55)]), .26, lambda u, a, p: ME if int(u*9) % 3 else D, part='Jaw')
-    for i in range(9):
-        a = math.radians(200+i*17.5); x, z = 1.02*cos(a), -1.7+1.35*sin(a); m.spike((x, -.8, z), (x*.08, 1, 0), 1.0 if i % 2 else .7, .34, .24, '#f3ecd2' if i % 3 else '#ffd36b', part='Jaw', j=.04)
-        m.spike((x*.88, .1, z*.94), (0, -1, 0), .62, .28, .2, '#f3ecd2', j=.04)
-    def side():
-        for u in (.3, .5, .68):
-            for a in range(-50, 71, 20):
-                p, n, t, _ = L.at(u, a); m.add(p+n*.06, frame(n, (0, 0, 1)), (.17, .16, .17), '#c9d2da', part=part_z(m, p[2]))
-        m.box((1.12, .1, .35), (.18, .9, 1.1), '#8a939c', yaw=6); [m.box((1.22, .1+y, .35+z), (.14, .15, .15), O) for y in (-.35, .35) for z in (-.42, .42)]
-    m.mirror(side)
-    m.rod([(0, 1.7, -1.3), (.1, 2.5, -1.5), (.5, 2.9, -1.2)], .13, .1, 6, ME)                 # bent pipe with ghost smoke
-    for i in range(4): m.box((.6+.12*i, 3.05+.3*i, -1.1+.15*i), np.ones(3)*(.2+.06*i), ('#6bffd0', True), yaw=i*20, roll=i*15)
-    return m
+    v = Vox('RustyPiranha', .25, (-17, 17), (-18, 26), (-23, 24)); C = v.C
+    R, R2, O, M, M2, K, T, G, GR, CU = C('#e0521a'), C('#a5300f'), C('#ff8a1f'), C('#8fa3c0'), C('#66789a'), C('#1a1018'), C('#fff6d8'), C('#ff1f1f', True), C('#4dffb0', True), C('#1fc9a0')
+    v.joint('FinL', (9, -3, -3), (0, .3, 1), 14, 1.8, mirror=True); v.joint('Jaw', (0, -6, -8), (1, 0, 0), 7, 1.8); go = swim(v, [7, 14], 8, 1.8)
+    pan = lambda c: (np.floor((c.z+30)/7)*7+np.floor((c.y+30)/7)*3) % 5; seam = lambda c: (np.floor(c.z+30) % 7 == 0) | (np.floor(c.y+30) % 7 == 0)
+    body = lambda c: pick(seam(c), R2, pan(c) == 0, M, pan(c) == 2, O, pan(c) == 3, pick(noise(c.x, c.y, c.z, .3, 4) > .55, CU, R), R)
+    v.ell((0, 1, -4), (10, 13.5, 14), body, e=2.6); v.tube([(0, 0, 6), (0, 0, 15)], prof((0, 8.4), (1, 3.4)), body)
+    v.ell((0, -8, -11), (10, 6, 10.5), lambda c: pick(np.floor(c.z) % 4 == 0, M2, M), e=3); v.cut(lambda c: (c.z < -8) & (c.y > -7) & (c.y < -1)); v.paint(lambda c: (c.z > -10) & (c.z < -5) & (c.y > -10) & (c.y < 1) & (c.x < 8), K); v.repart(lambda c: (c.y < -6.9) & (c.z < -7), 'Jaw')
+    for i in range(5):
+        z = -18.6+i*2.6; w = [6.4, 8.2, 9.2, 9.6, 9.8][i]; v.box((w-2, -8, z), (w, -3 if i % 2 else -1, z+1.8), T if i != 2 else C('#ffc400'), part='Jaw'); v.box((w-2.4, -4, z+1), (w-.6, 0, z+2.6), T)
+    for x in (1.4, 4.4): v.box((x-1.3, -8, -21), (x+.7, -2, -19), T, part='Jaw'); v.box((x-1.3, -4, -18), (x+.7, 0, -16), T)
+    v.stamp(['kkkk...', 'kkkkkkk', 'kgkkkkk', 'kggkggk', 'kgggggk', '.kgggk.', '..kkk..'], dict(k=K, g=G), 9, -15); v.fin([(-18, 7), (-6, 12), (-5, 9), (-17, 4)], M2, at=9, thick=2)
+    r = lambda c: pick(np.floor(c.p/2) % 3 == 0, M2, c.e < 1.5, O, R2); r2 = lambda c: pick(np.floor(c.q/2) % 3 == 0, M2, c.e < 1.5, O, R2)
+    v.fin([(-3, 11), (0, 20), (4, 17), (6, 19), (9, 13), (10, 5)], r); v.fin([(13, -3), (13, 3), (19, 11), (23, 12), (20, 4), (23, 1), (20, -4), (23, -11), (19, -11)], r2); v.fin([(1, -10), (5, -17), (10, -16), (10, -5)], r); v.fin([(8, -6), (15, -2), (16, 4), (8, 1)], r2, at=1, slope=(-.4, 0), thick=1.3, plane='y', part='FinL')
+    v.box((9, -4, 0), (11.5, 4, 6), M); [v.box((11, y, z), (12.5, y+1.4, z+1.4), O) for y in (-3, 2) for z in (.6, 4)]
+    v.box((-2, 12, -8), (2, 19, -4), M2); v.box((-3, 18, -9), (3, 21, -3), M); v.box((-2, 21, -8), (2, 22, -4), GR); v.box((-1, 22, -6), (1, 24, -4), GR)
+    go(); return v.finish()
 
 def ghost_kraken():
-    m = Model('GhostKraken', 31)
-    G1, G2, G3, PK, GL = '#5b4bc4', '#3a2a86', '#8f86f2', '#c9b8ff', ('#5dffd6', True)
-    M = Loft([(0, 5.6, -.6), (0, 8.5, .1), (0, 12.5, 1.6), (0, 16.2, 3.6)], [(0, 3.1), (.18, 3.7), (.5, 4.3), (.82, 3.0), (1, .8)], [(0, 3.0), (.18, 3.5), (.5, 4.0), (.82, 2.8), (1, .8)], up=(0, 0, -1))
-    spots = [(m.rnd.random(), m.rnd.uniform(-90, 270), m.rnd.uniform(4, 9)) for _ in range(26)]
-    def mc(u, a, p):
-        for su, sa, r in spots:
-            if .3 < su and math.hypot((u-su)*110, (a-sa)*.45) < r*.62: return GL if r > 7.2 else PK
-        return mix(G2, G1, .15+u*.8+m.rnd.random()*.25)
-    m.loft(M, .62, mc)
-    m.scales(M, .5, .97, 10, 0, 360, 1.25, 1.7, lambda u, a, p: mix(G1, G3, m.rnd.random()) if m.rnd.random() > .15 else PK, lift=.28, d=.3)
-    # brow ridge, cheeks, eyes, maw
-    for i in range(11):
-        t = (i-5)/5; m.box((t*3.5, 8.95+abs(t)*1.15, -3.55+abs(t)**2*1.9), (.95, .95, 1.2), G2 if i % 2 else '#2b1f68', yaw=-t*42, roll=-(-t)*22)
-    def side():
-        m.eye((1.85, 7.75, -3.28), (.38, .02, -.92), 1.15, '#5dffd6', glow=True, k=11, white='#eafff8', pupil=.22, slit=True, rim='#160e3d')
-        m.sheet([(3.2, 13.6, 2.4), (2.2, 16, 3.6)], [(7.4, 14.6, 4.2), (4.6, 18.6, 5.4)], 6, 8, .45, lambda u, v: PK if v > .85 else mix(G1, G3, v), part=m.joint('FinL', (3, 14.6, 3), (.4, 1, 0), 12, .5), taper=.4)
-    m.mirror(side)
-    m.ball((0, 5.35, -2.7), (1.75, 1.15, 1.2), .4, lambda u, a, p: '#160e3d')
-    for i in range(16):
-        a = i/16*2*pi; b = V(1.6*cos(a), 5.35+1.05*sin(a), -3.6); m.spike(b, V(-cos(a)*.8, -sin(a)*.8, -.45), 1.15 if i % 2 else .8, .45, .35, '#f6f2da', j=.04)
-    for i in range(20): a = i/20*2*pi; m.box((1.95*cos(a), 5.35+1.35*sin(a), -3.4), (.62, .5, .7), G3, roll=math.degrees(a)+90)
-    # tentacles ------------------------------------------------------------------
-    def tent(k, pts, r=1.25, amp=6):
-        f = curve(pts); names = []; par = 'Body'
-        cut = [0, .36, .68]
-        for i, c in enumerate(cut): n = f'Arm{k}_{i}'; m.joint(n, f(c), (0, 1, .4), amp*(.5+.5*i), .45, k*.8-i*.8, par); par = n; names.append(n)
-        part = lambda u: names[0 if u < cut[1] else 1 if u < cut[2] else 2]
-        T = Loft(f, [(0, r), (.5, r*.66), (1, .16)], up=(0, 1, 0), transport=True)
-        m.loft(T, .5, lambda u, a, p: mix(G2, G3, u*.75+m.rnd.random()*.25) if (u*15) % 1 > .16 else PK, part=part)
-        n = int(T.L/1.0)
-        for i in range(n):
-            u = .06+.9*i/n
-            for s in (-1, 1):
-                p, nn, t, _ = T.at(u, -90+s*27); q = T.W(u)*.44; m.add(p+nn*.08, frame(nn, t), (q, .25, q), PK, part=part(u)); m.add(p+nn*.2, frame(nn, t), (q*.5, .14, q*.5), GL, part=part(u), j=.03)
-        return f, part
-    tent(0, [(1.6, 5, -1.8), (4.4, 2.0, -5.0), (7.6, .9, -6.2), (9.6, 2.6, -4.4), (8.6, 4.4, -3.4), (7.7, 3.4, -4.0)])
-    tent(1, [(-1.6, 5, -1.8), (-3.8, 1.6, -5.6), (-6.6, .8, -8.0), (-9.4, 1.5, -7.4), (-9.6, 3.8, -6.2), (-8.4, 4.0, -6.0)])
-    tent(2, [(2.8, 5, .5), (6.8, 1.8, 1.0), (11, .9, 2.2), (13.6, 1.8, .6), (12.9, 3.8, -.6), (11.7, 3.1, 0)])
-    tent(3, [(-2.8, 5, .5), (-6.8, 1.8, 1.4), (-11, .9, 3.0), (-13.4, 1.8, 1.2), (-12.6, 3.8, .3), (-11.5, 3.1, 1)])
-    tent(4, [(1.8, 5, 2.2), (4.4, 1.6, 5.8), (6.8, .9, 9.2), (9.6, 1.6, 9.4), (9.8, 3.6, 8.2)])
-    tent(5, [(-1.8, 5, 2.2), (-4.4, 1.6, 5.8), (-6.8, .9, 9.2), (-9.6, 1.6, 9.2), (-9.6, 3.6, 7.8)])
-    f, _ = tent(6, [(2.9, 5.6, -.9), (6.6, 5.0, -2.2), (9.0, 8.6, -2.6), (8.0, 12.4, -2.8), (9.4, 15.6, -3.0), (11.2, 16.0, -3.0)], 1.2, 5)
-    g, _ = tent(7, [(-2.9, 5.6, -.9), (-6.6, 5.0, -2.2), (-9.2, 8.8, -2.8), (-8.2, 12.8, -2.8), (-9.8, 16.0, -3.0), (-11.6, 15.6, -3.2)], 1.2, 5)
-    # anchor swinging from one arm
-    p = f(.985); k = 'Arm6_2'; I1, I2 = '#5b6675', '#7e8b9b'
-    for i in range(4): m.box(p+V(0, -.6-i*.7, 0), (.5 if i % 2 else .25, .85, .25 if i % 2 else .5), I2, part=k)
-    q = p+V(0, -3.4, 0); m.bar(q, q-V(0, 5, 0), .62, .62, I1, part=k); m.bar(q+V(-1.5, -.8, 0), q+V(1.5, -.8, 0), .5, .5, '#8a5a2e', part=k)
-    for s in (-1, 1):
-        m.rod([q-V(0, 4.9, 0), q+V(s*1.5, -4.6, 0), q+V(s*2.4, -3.2, 0)], .4, .3, 6, I1, part=k); m.spike(q+V(s*2.2, -3.6, 0), (s*.35, 1, 0), 1.5, 1.1, .6, I2, part=k)
-    # ghost lantern on the other
-    p = g(.985)+V(0, -.9, 0); k = 'Arm7_2'; m.bar(p+V(0, .7, 0), p-V(0, .7, 0), .2, .2, I2, part=k)
-    for y, w in ((-.8, .7), (-1.05, 1.5), (-3.35, 1.5), (-3.6, 1.1)): m.box(p+V(0, y, 0), (w, .28, w), '#d9a02e', part=k)
-    m.box(p+V(0, -2.2, 0), (1.0, 2.0, 1.0), ('#8dffe0', True), part=k)
-    for x in (-.58, .58):
-        for z in (-.58, .58): m.box(p+V(x, -2.2, z), (.2, 2.1, .2), '#b57d1c', part=k)
-    # crown: the pirate ship it swallowed, wedged on its head
-    o = V(0, 15.7, 2.2); Rm = euler(28, -10, 9); a0 = len(m.B)
-    W1, W2, W3 = '#8a5a35', '#6b4227', '#a8744a'
-    H = Loft([(0, .5, -5.4), (0, 0, -3), (0, 0, 2), (0, .5, 4.6)], [(0, .25), (.22, 1.5), (.6, 1.9), (1, 1.45)], [(0, 1.0), (.22, 1.5), (.6, 1.6), (1, 1.7)], e=2.4)
-    m.loft(H, .5, lambda u, a, p: None if 40 < a < 140 or (abs(p[2]-.6) < .8 and p[0] > 0 and p[1] < .3 and m.rnd.random() < .8) else (W3 if int(p[1]*2+9) % 3 == 0 else W1 if m.rnd.random() > .3 else W2), aspect=2.2, thick=.35)
-    for i in range(16): z = -4+i*.55; m.box((0, .75, z), (2*H.W((z+5.4)/10)*.86, .25, .5), W3 if i % 2 else W1)
-    for s in (-1, 1):
-        for i in range(15): z = -4.2+i*.6; m.box((s*H.W((z+5.4)/10)*.95, 1.55, z), (.22, .75, .22), W2)
-        m.sheet([(s*1.1, 1.95, -4.3), (s*1.75, 1.95, 4.2)], [(s*1.1, 2.15, -4.3), (s*1.75, 2.15, 4.2)], 14, 1, .35, '#d9a02e')
-        for z in (-1.8, 1.9): m.box((s*1.9, .1, z), (.35, .55, .55), '#1b1626'); m.bar((s*1.7, .1, z), (s*2.6, .1, z), .34, .34, '#3a3f4d')
-    m.box((0, 2.4, 3.7), (2.9, 1.9, 1.5), W1); m.box((0, 3.45, 3.7), (3.3, .3, 1.9), W3)
-    for x in (-.8, 0, .8): m.box((x, 2.5, 4.5), (.5, .7, .15), ('#8dffe0', True))
-    m.bar((0, .7, -.4), (.2, 8.6, -.4), .5, .5, W2); m.bar((0, .9, -5), (0, 2.8, -8.2), .36, .36, W2)
-    m.bar((-2.9, 6.9, -.6), (3.1, 7.3, -.6), .3, .3, W2); m.bar((-2.3, 3.2, -.6), (2.6, 3.0, -.6), .28, .28, W2)
-    m.sheet([(-2.6, 6.8, -.7), (2.8, 7.1, -.7)], [(-2.1, 3.4, -.7), (2.4, 3.2, -.7)], 11, 8, .16, lambda u, v: None if (u > .62 and v > .55 and m.rnd.random() < .7) or (v > .9 and m.rnd.random() < .4) else ('#2a2440' if math.hypot(u-.45, (v-.45)*.8) < .15 else '#d9d3ea' if m.rnd.random() > .2 else '#b8aed6'), bow=lambda u, v: V(0, 0, -.9*sin(pi*v)*sin(pi*u)))
-    m.sheet([(.2, 8.5, -.4), (.2, 7.7, -.4)], [(2.2, 8.7, .1), (2.0, 7.9, .1)], 2, 5, .1, '#2a2440')
-    for i in range(a0, len(m.B)): b = m.B[i]; m.B[i] = (o+Rm@b[0]*.92, Rm@b[1], tuple(x*.92 for x in b[2]), *b[3:])
-    return m
+    v = Vox('GhostKraken', .46, (-46, 46), (0, 92), (-40, 34)); C = v.C
+    P, P2, P3, PK, CY, CY2, K, W, T = C('#5a1fe0'), C('#3a0fa8'), C('#8a3cff'), C('#ff7ae0'), C('#2affe0', True), C('#12b8c8'), C('#120826'), C('#ffffff'), C('#fff6d8'); OR = C('#ffb01f', True)
+    skin = v.mixc(['#3a0fa8', '#5a1fe0', '#8a3cff'], .11, 3, [.3, .76])
+    # arms first, so the head sits on top of them
+    def arm(k, pts, r=5.4, amp=3, m=True, cut=(.34, .66)):
+        f = curve(pts); par = 'Body'; nm = []
+        for i, u in enumerate((.1, *cut)):
+            par0 = par; par = f'A{k}{i}L'; v.joint(par, f(u), (0, 1, .3), amp*(.6+.4*i), .45, k*.9-i*.8, par0, mirror=True) if m else None; nm.append(par)
+        def col(c): under = (c.a < -48) | (c.a > 228); s = (c.u*13) % 1; return pick(under & (s < .5) & (np.abs(np.abs(c.a-90)-180) < 34), CY, under, CY2, (c.u*7) % 1 < .16, PK, np.abs(c.a-90) < 26, P2, skin(c))
+        v.tube(f, prof((0, r), (.45, r*.72), (1, 1.7)), col, part=lambda u: np.where(u < cut[0], nm[0], np.where(u < cut[1], nm[1], nm[2])), N=130); return nm[2]
+    arm(0, [(5, 16, -6), (12, 7, -18), (20, 4, -29), (30, 7, -32), (33, 15, -27), (27, 17, -24)]); arm(1, [(9, 16, 0), (22, 7, -3), (36, 4, 2), (43, 9, -4), (39, 17, -8), (34, 14, -7)]); arm(2, [(7, 16, 8), (18, 6, 17), (31, 4, 25), (41, 8, 23), (41, 16, 18)])
+    a3 = arm(3, [(10, 20, -3), (24, 16, -8), (34, 26, -10), (31, 41, -11), (35, 54, -12), (42, 58, -12)], 5.2, 2.5)
+    # head
+    v.ell((0, 22, 0), (15, 11, 13), skin, e=2.6); v.tube([(0, 24, 0), (0, 38, 2), (0, 52, 5), (0, 63, 9)], lambda u: (prof((0, 14), (.35, 17), (.75, 14), (1, 8))(u), prof((0, 12.5), (.35, 14.5), (.75, 12.5), (1, 8))(u)), skin, e=2.6, up=(0, 0, -1))
+    v.paint(lambda c: (c.z < -4) & (c.y > 40) & (c.y < 58) & ((c.x < 1) | (np.abs(c.y-46-c.x*1.1) < 1) & (c.x < 8) | (np.abs(c.y-52-c.x*1.1) < 1) & (c.x < 5) | (np.abs(c.y-41-c.x*1.1) < 1) & (c.x < 8)), CY)
+    v.paint(lambda c: (c.y > 28) & (c.z > 4) & (noise(c.x, c.y, c.z, .28, 5) > .68), PK)
+    v.fin([(9, 50), (24, 54), (31, 63), (20, 61), (8, 60)], lambda c: pick(c.e < 1.6, PK, P3), at=6, thick=1.5, plane='z')
+    # face: angry neon eyes, brow, round maw
+    v.box((3, 24, -16), (13, 34, -8), P2); v.stamp(['kkkk........', 'koookkkk....', 'kooooooookkk', 'koooookkoook', '.kooookkoook', '..kkoooooook', '....kkkkkkk.'], dict(k=K, o=OR), 34, 0, 'z', x=2, out=2); v.fin([(0, 33), (6, 35), (18, 42), (19, 38), (6, 32), (0, 30)], P2, at=-15, thick=2.4, plane='z')
+    c = v.reg((-9, 12, -20), (9, 26, -8)); r = np.maximum(c.x, np.abs(c.y-19)); d = np.hypot(c.x, c.y-19); v.put(c, (d < 8.4) & (c.z > -17) & (c.z < -8), P3); v.put(c, (d < 6.4) & (c.z > -17) & (c.z < -8), K); ang = np.degrees(np.arctan2(c.y-19, c.x))/30; v.put(c, (d < 6.6) & (d > 2.4+4.2*np.abs(ang % 1-.5)*1.6) & (c.z > -18) & (c.z < -14), T)
+    # anchor on the right arm, ghost lantern on the left
+    S, S2, GD, GD2 = C('#8fa3c0'), C('#5f7196'), C('#ffc400'), C('#d18a00'); A, B = a3, a3.replace('L', 'R')
+    v.tube([(41, 57, -12), (41, 50, -12)], 1.3, S2, m=False, part=A); v.box((39.5, 26, -13.5), (42.5, 50, -10.5), S, m=False, part=A); v.box((35, 44, -13), (46, 47, -11), C('#c2752e'), m=False, part=A); v.fin([(34, 34), (36, 26), (41, 23), (46, 27), (46, 34), (43, 30), (39, 30)], S, at=-12, thick=1.6, plane='z', m=False, part=A)
+    v.tube([(-41, 57, -12), (-41, 51, -12)], 1.3, S2, m=False, part=B); v.box((-45, 49, -16), (-37, 51, -8), GD, m=False, part=B); v.box((-44, 41, -15), (-38, 49, -9), CY, m=False, part=B); v.box((-45, 39, -16), (-37, 41, -8), GD, m=False, part=B); [v.box((x, 41, z), (x+1, 49, z+1), GD2, m=False, part=B) for x in (-45, -38) for z in (-16, -9)]; v.box((-42, 37, -13), (-40, 39, -11), GD2, m=False, part=B)
+    # the pirate ship it wears as a crown
+    w1, w2, w3 = C('#b0602a'), C('#8a4418'), C('#d68038'); pl = lambda c: pick(np.floor(c.y) % 3 == 0, w2, np.floor(c.z/6+c.y) % 3 == 0, w3, w1)
+    c = v.reg((-11, 58, -16), (11, 76, 26)); hw = 9.5*np.sqrt(np.clip((c.z+16)/14, 0, 1))-np.clip(66-c.y, 0, 9)*.7; inside = (c.x < hw) & (c.y > 58) & (c.y < 71+np.clip(c.z-14, 0, 1)*4+(c.z < -8)*2) & (c.z < 25); deck = (c.y > 68) & (c.x < hw-1.6) & (c.z < 14.5) & (c.z > -12); v.put(c, inside & ~deck, pl); v.put(c, inside & ~deck & (c.x > hw-1.4) & (np.floor(c.y) == 69), GD)
+    [v.box((0, 63, z), (12, 66, z+3), K) for z in (-2, 5, 12)]; v.box((-6, 71, 25), (6, 74, 26), CY); v.box((-10, 75, 14), (10, 76.5, 26), GD)
+    v.box((-1.5, 66, 0), (1.5, 91, 3), w2, m=False); v.box((-11, 87, 0), (11, 89, 2), w1); v.box((-9, 74, 0), (9, 75.5, 2), w1)
+    sail = ['ssssssssssssssssssss', 'ssssssssssssssssssss', 'ssssskkkkkkkkkksssss', 'sssskkkkkkkkkkkkssss', 'sssskcckkkkkkcckssss', 'sssskccckkkkccckssss', 'sssskkkkkkkkkkkkssss', 'ssssskkkkcckkkksssss', 'ssssssskkkkkksssssss', 'sssssskkskkskkssssss', '.sssssssssssssssss..', '..ss.sssssss.ssss...']
+    for j, row in enumerate(sail): [v.box((-10+i, 86-j, -1), (-9+i, 87-j, 1), C('#efe6ff') if q == 's' else (CY if q == 'c' else K), m=False) for i, q in enumerate(row) if q != '.']
+    v.tube([(0, 70, -13), (0, 76, -22)], 1.2, w2)
+    return v.finish()
 
-ALL = [('Shallows', 'Common', shrimp), ('Shallows', 'Legendary', buff_crab), ('Coral Reef', 'Common', clownfish), ('Coral Reef', 'Legendary', hammerhead),
+ALL = [('Shallows', 'Common', shrimp), ('Shallows', 'Legendary', buff_crab_done), ('Coral Reef', 'Common', clownfish), ('Coral Reef', 'Legendary', hammerhead),
        ('Kelp Forest', 'Common', kelp_bass), ('Kelp Forest', 'Secret', kelp_dragon), ('Deep Blue', 'Common', tuna), ('Deep Blue', 'Secret', megalodon),
        ('Shipwreck Graveyard', 'Common', rusty_piranha), ('Shipwreck Graveyard', 'Legendary', ghost_kraken)]
