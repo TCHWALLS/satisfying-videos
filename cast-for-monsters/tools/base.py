@@ -2,8 +2,8 @@
 Tank space: x across, y up from the pad, z=0 is the front glass and +z runs back. Level n holds n+2 fish."""
 from zones import *
 import creatures
-LEVELS = [('Starter Tank', 0), ('Bubble Box', 500), ('Reef Tank', 5e3), ('Castle Tank', 6e4), ('Treasure Vault', 7.5e5),
-          ('Volcano Tank', 1e7), ('Crystal Temple', 1.5e8), ('Shipwreck Tank', 2.5e9), ('Kraken\'s Grip', 4e10), ('Monster Pond', 7.5e11)]
+import cast
+LEVELS = list(zip(('Starter Tank', 'Bubble Box', 'Reef Tank', 'Castle Tank', 'Treasure Vault', 'Volcano Tank', 'Crystal Temple', 'Shipwreck Tank', "Kraken's Grip", 'Monster Pond'), cast.TANKS))
 
 class Tank(Zone):
     def __init__(s, n, size, W, D, H, y0, top=30, side=8, front=6):
@@ -124,7 +124,7 @@ def t9():
     c = s.reg((-36, 0, -5), (36, t+1, 48), False); s.put(c, (np.floor(c.y) % 8 == 3) & (np.floor(c.rx+c.z*1.0) % 6 < 2), s.C('#6a80c0'), only=True)       # rivets
     s.box((-35, t, 22), (35, t+2, 47), ir, m=False); x, z, y = 0, 33, t+2
     def col(c): un = (c.a < -40) | (c.a > 220); return np.where(un & ((c.u*15) % 1 < .5), CY, np.where(un, CY2, np.where((c.u*8) % 1 < .16, PK, sk(c))))
-    for pts, r in (([(8, y+3, 26), (18, y+7, 12), (22, y+4, -5), (22, t-10, -8), (15, 14, -8), (22, 5, -8), (29, 8, -9)], 5), ([(10, y+3, 34), (26, y+8, 32), (39, y+2, 28), (41, t-14, 22), (40, 12, 14), (42, 4, 22)], 5.2), ([(10, y+4, 40), (22, y+12, 44), (33, y+22, 42), (34, y+33, 38), (28, y+36, 36)], 4.6), ([(5, y+3, 24), (8, y+6, 10), (8, y+3, -4), (6, t-9, -7), (9, t-15, -7)], 4)): s.tube(pts, prof((0, r), (.5, r*.76), (1, 1.6)), col, N=150)
+    for pts, r in (([(8, y+3, 26), (18, y+7, 12), (22, y+4, -1), (22, t-10, -3), (15, 14, -3), (22, 5, -3), (29, 8, -3)], 5), ([(10, y+3, 34), (26, y+8, 32), (39, y+2, 28), (41, t-14, 22), (40, 12, 14), (42, 4, 22)], 5.2), ([(10, y+4, 40), (22, y+12, 44), (33, y+22, 42), (34, y+33, 38), (28, y+36, 36)], 4.6), ([(5, y+3, 24), (8, y+6, 10), (8, y+3, -1), (6, t-9, -3), (9, t-15, -3)], 4)): s.tube(pts, prof((0, r), (.5, r*.76), (1, 1.6)), col, N=150)
     s.ell((x, y+8, z), (16, 11, 13), sk, e=2.6); s.tube([(0, y+10, z), (0, y+22, z+2), (0, y+33, z+4)], prof((0, 14), (.5, 14), (1, 8)), sk, up=(0, 0, -1)); s.paint(lambda c: (c.z < z-4) & (c.y > y+22) & (c.y < y+35) & ((c.x < 1) | (np.abs(c.y-y-26-c.x*1.1) < 1) & (c.x < 7) | (np.abs(c.y-y-30-c.x*1.1) < 1) & (c.x < 5)), CY)
     s.stamp(['kkkk........', 'koookkkk....', 'kooooooookkk', 'koooookkoook', '.kooookkoook', '..kkoooooook', '....kkkkkkk.'], dict(k=K, o=OR), y+17, 0, 'z', x=2, out=2); s.fin([(9, y+26), (24, y+30), (30, y+38), (18, y+36), (7, y+34)], lambda c: np.where(c.e < 1.6, PK, s.C('#8a3cff')), at=z+4, thick=1.5, plane='z')
     y = s.y0+1; bn = s.mixc(['#ffffff', '#dfe8ff', '#b8c8f5'], .3, 1)                                       # sea monster bones inside
@@ -203,10 +203,7 @@ def plot(i):
     gd, gd2, pu, pk = s.C('#ffc400'), s.C('#ffe566'), s.mixc(['#7a2fe8', '#8a3cff', '#6a1fd0'], .1, 2), s.C('#ff5cf0', True); X, Y, Z = YARD['item']; s.box((11, -1, -31), (29, 0, -5), gd, m=False); s.box((12, -1, -30), (28, 0, -6), pu, m=False); flat(s, 'SHOP', 20, -25, s.C('#ffffff'))
     c = s.reg((11, -1, -26), (29, 6, -5), False); r = np.hypot(c.rx-X, c.z-Z)
     for R, h, q in ((8, 1, gd), (7, 2, s.C('#ffe14a', True)), (6.4, 3, gd2), (5.8, 4, s.C('#5a1fb8')), (5, 5, gd)): s.put(c, (r < R) & (c.y > h-1) & (c.y < h), q)
-    # front right: training mat with one big standing circle
-    bl, dk, cy = s.mixc(['#1f8fff', '#3aa0ff', '#1478e0'], .1, 2), s.C('#2a3450'), s.C('#2affe0', True); X, Y, Z = YARD['station']; s.box((-29, -1, -31), (-11, 0, -5), s.C('#ff3b2f'), m=False); s.box((-28, -1, -30), (-12, 0, -6), bl, m=False); flat(s, 'GYM', -20, -25, s.C('#ffffff'))
-    c = s.reg((-29, -1, -26), (-11, 1, -5), False); r = np.hypot(c.rx-X, c.z-Z); [s.put(c, (c.y < 0) & (r < R), q) for R, q in ((7, s.C('#ffffff')), (6, dk), (3, cy))]
-    for z in (-15,): s.bx(-28, 0, z, 1, 3, 9, s.C('#c8d2ea')); [s.bx(-28, 0, z+q, 3, 5, 2, dk) for q in (-4, 4)]                                                      # one barbell on the outer edge
+    s.cut(lambda c: c.rx < 99, m=False, lo=(-29, -1, -31), hi=(-11, 0, -5))                # front right: left open, the training zone drops in here
     for x in (-30, 30): s.box((x-1, 0, -33), (x+1, 5, -31), tm, m=False); s.box((x-1, 5, -33), (x+1, 7, -31), s.C(TEAM[i], True), m=False)
     return s
 PLOT = [lambda i=i: hub_part(i) for i in range(4)]+[lambda i=i: plot(i).finish() for i in range(6)]

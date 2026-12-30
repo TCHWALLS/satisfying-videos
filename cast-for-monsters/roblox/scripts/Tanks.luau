@@ -4,12 +4,15 @@
 --   local hub = Tanks.newHub(CFrame.new())
 --   local slot = Tanks.claim(hub, player)          -- 1 to 6
 --   Tanks.setLevel(hub, slot, 4)                   -- becomes the Castle Tank, fish stay in
+--   Tanks.setGym(hub, slot, 3)                     -- training zone level
 --   Tanks.addFish(hub, slot, "Megalodon", "Golden") -- returns nil when the tank is full
 --   Tanks.removeFish(hub, slot, fishModel)
 --   Tanks.place(hub, slot, "station")              -- CFrame of that player's training circle
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TankData = require(ReplicatedStorage:WaitForChild("TankData"))
+local CastData = require(ReplicatedStorage:WaitForChild("CastData"))
+local MoveData = require(ReplicatedStorage:WaitForChild("MoveData"))
 local Models = ReplicatedStorage:WaitForChild("Models")
 
 local Tanks = {}
@@ -70,7 +73,15 @@ function Tanks.newHub(cf)
 		local stand = Models[pad.stand.model]:Clone()
 		stand:PivotTo(at)
 		stand.Parent = folder
+		local floor = Instance.new("Part") -- solid ground under the training zone, whatever its level
+		floor.Name = "TrainingFloor"
+		floor.Size = Vector3.new(18, 1, 26)
+		floor.CFrame = at * CFrame.new(-20, -0.5, -18)
+		floor.Transparency = 1
+		floor.Anchored = true
+		floor.Parent = folder
 		hub.tanks[i] = { cframe = at, level = 0, fish = {} }
+		Tanks.setGym(hub, i, 1)
 	end
 	return hub
 end
@@ -98,12 +109,42 @@ function Tanks.release(hub, slot)
 		tank.model:Destroy()
 	end
 	tank.model, tank.owner, tank.level = nil, nil, 0
+	Tanks.setGym(hub, slot, 1)
 end
 
 -- Where something stands in a plot: "item" (paid item), "station" (training), "upgrade" or "collect".
 function Tanks.place(hub, slot, name)
 	local at = TankData.yard[name]
 	return hub.tanks[slot].cframe * CFrame.new(at[1], at[2], at[3])
+end
+
+-- Swaps the training zone in the front right of a plot, levels 1 to 10.
+function Tanks.setGym(hub, slot, level)
+	local tank = hub.tanks[slot]
+	if tank.gym then
+		tank.gym:Destroy()
+	end
+	local gym = Models[CastData.gyms[level].model]:Clone()
+	gym:PivotTo(tank.cframe)
+	local mover = MoveData.moves[level].mover -- the moving machine, driven by TrainingAnimator
+	if mover then
+		local machine = Models[mover.model]:Clone()
+		machine.Name = "Mover"
+		machine:PivotTo(tank.cframe)
+		if mover.kind == "flash" then
+			for _, part in machine:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Transparency = 1
+				end
+			end
+		end
+		machine.Parent = gym
+	end
+	gym:SetAttribute("Plot", slot)
+	gym:SetAttribute("Level", level)
+	CollectionService:AddTag(gym, "TrainingZone")
+	gym.Parent = hub.folder
+	tank.gym = gym
 end
 
 function Tanks.setLevel(hub, slot, level)

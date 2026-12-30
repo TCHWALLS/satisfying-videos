@@ -121,6 +121,22 @@ if dataModule then
 	for _, info in TankData.fish do
 		template(info, false)
 	end
+	local CastData = require(ReplicatedStorage:WaitForChild("CastData"))
+	for _, info in CastData.gyms do
+		template(info, false)
+	end
+	for _, info in CastData.rods do
+		template(info, false)
+	end
+	local MoveData = require(ReplicatedStorage:WaitForChild("MoveData"))
+	for _, info in MoveData.props do
+		template(info, false)
+	end
+	for _, move in MoveData.moves do
+		if move.mover then
+			template(move.mover, false)
+		end
+	end
 end
 
 -- Punchy lighting: neon that blooms and saturated colour. Skies per zone are in ZoneMood.

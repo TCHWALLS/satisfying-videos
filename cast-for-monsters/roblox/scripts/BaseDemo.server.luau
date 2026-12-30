@@ -1,9 +1,12 @@
--- Script, ServerScriptService. A working demo: gives each player a plot, starter fish and an upgrade prompt.
+-- Script, ServerScriptService. A working demo: gives each player a plot, starter fish, training and upgrade prompts.
 -- Set the server size to 6. Cash is a plain leaderstat and nothing is saved yet. Swap charge() for your own money system.
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Tanks = require(ServerScriptService:WaitForChild("Tanks"))
+local Training = require(ServerScriptService:WaitForChild("Training"))
+local CastData = require(game:GetService("ReplicatedStorage"):WaitForChild("CastData"))
+local Casting = require(game:GetService("ReplicatedStorage"):WaitForChild("Casting"))
 local START_CASH = 1000000
 local OFFER_PRODUCT_ID = 0 -- your developer product id; 0 leaves the Robux spot empty
 local OFFER_CREATURE, OFFER_MUTATION = "KelpDragon", "Golden" -- what stands on the pedestal
@@ -19,38 +22,39 @@ local function charge(player, cost)
 	return true
 end
 
-local function short(n)
-	local units = { "", "K", "M", "B", "T" }
-	local i = 1
-	while n >= 1000 and i < #units do
-		n = n / 1000
-		i = i + 1
-	end
-	return "$" .. string.format("%g", n) .. units[i]
-end
+Training.charge = charge
 
-local function addPrompt(player, slot, extras)
-	local tank = hub.tanks[slot]
-	local pad = Instance.new("Part") -- sits on the green upgrade pad in front of the tank
-	pad.Name = "UpgradePad"
+-- An invisible pad with a hold-E prompt
+local function promptAt(cf, parent, object, action, triggered)
+	local pad = Instance.new("Part")
+	pad.Name = "PromptPad"
 	pad.Size = Vector3.new(7, 1, 7)
-	pad.CFrame = Tanks.place(hub, slot, "upgrade")
+	pad.CFrame = cf
 	pad.Transparency = 1
 	pad.Anchored = true
 	pad.CanCollide = false
-	pad.Parent = extras
+	pad.Parent = parent
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.HoldDuration = 0.4
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
+	prompt.ObjectText = object
+	prompt.ActionText = action
 	prompt.Parent = pad
+	prompt.Triggered:Connect(triggered)
+	return prompt
+end
+
+local function tankPrompt(player, slot, extras)
+	local tank = hub.tanks[slot]
+	local prompt
 	local function refresh()
 		local info = Tanks.Levels[tank.level]
 		local nextInfo = Tanks.Levels[tank.level + 1]
 		prompt.ObjectText = info.name .. " (level " .. tank.level .. ", holds " .. info.capacity .. ")"
-		prompt.ActionText = nextInfo and ("Upgrade " .. short(nextInfo.cost)) or "Max level"
+		prompt.ActionText = nextInfo and ("Upgrade $" .. Casting.short(nextInfo.cost)) or "Max level"
 	end
-	prompt.Triggered:Connect(function(who)
+	prompt = promptAt(Tanks.place(hub, slot, "upgrade"), extras, "", "", function(who)
 		local nextInfo = Tanks.Levels[tank.level + 1]
 		if who == player and nextInfo and charge(player, nextInfo.cost) then
 			Tanks.setLevel(hub, slot, tank.level + 1)
@@ -59,6 +63,29 @@ local function addPrompt(player, slot, extras)
 	end)
 	refresh()
 end
+
+local function gymPrompt(player, slot, extras)
+	local prompt
+	local function refresh(level)
+		local nextGym = CastData.gyms[level + 1]
+		prompt.ObjectText = CastData.gyms[level].name .. " (level " .. level .. ")"
+		prompt.ActionText = nextGym and ("Upgrade $" .. Casting.short(nextGym.cost)) or "Max level"
+	end
+	prompt = promptAt(Tanks.place(hub, slot, "station"), extras, "", "", function(who)
+		if who == player then
+			Training.upgradeGym(player)
+		end
+	end)
+	refresh(1)
+	Training.add(player, Tanks.place(hub, slot, "station"), function(level)
+		Tanks.setGym(hub, slot, level)
+		refresh(level)
+	end)
+end
+
+-- Shared places: the rod shop on the beach and the rebirth plate in the middle of the hub
+promptAt(CFrame.new(38, 4, -36), hub.folder, "Rod shop", "Buy the next rod", Training.upgradeRod)
+promptAt(CFrame.new(0, 5, 102), hub.folder, "Rebirth", "Reset Power, train faster for good", Training.rebirth)
 
 -- Shows the offer on this plot's front-left pedestal. Only its owner can buy there. Granting it belongs in your MarketplaceService.ProcessReceipt handler.
 local function addOffer(player, slot, extras)
@@ -98,7 +125,9 @@ local function join(player)
 	extras.Name = player.Name
 	extras.Parent = hub.folder
 	plots[player] = { slot = slot, extras = extras }
-	addPrompt(player, slot, extras)
+	player:SetAttribute("Plot", slot)
+	tankPrompt(player, slot, extras)
+	gymPrompt(player, slot, extras)
 	addOffer(player, slot, extras)
 	for _, creature in { "Shrimp", "Clownfish", "Tuna" } do
 		Tanks.addFish(hub, slot, creature)
