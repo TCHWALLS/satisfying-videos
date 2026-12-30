@@ -66,5 +66,11 @@ Setup, on top of the steps above:
 3. Add `Tanks.luau` as a ModuleScript named `Tanks` in ServerScriptService, `BaseDemo.server.luau` as a Script beside it, and `TankFish.client.luau` as a LocalScript in StarterPlayerScripts.
 4. Press Play. You get a base, three fish, $1M of test cash and an upgrade prompt on each green pad.
 
+The six tanks stand on a ring that opens toward the lane. Facing the lane from the middle, the front left holds `RobuxSpot`
+(a pedestal for one paid item) and the front right holds `TrainingSpot` (three marked places to train). Each plot is its own
+model (`TankStand1` to `6` and the two spots), so you can move one without touching the ground. Positions are `RING_R`, `PADS` and `SPOTS` in `tools/base.py`.
+Scripts reach the spots through `base.spots.robux` and `base.spots.training`. To put an item on the pedestal, set `OFFER_PRODUCT_ID` in `BaseDemo`;
+granting the purchase still needs your own `ProcessReceipt` handler.
+
 The demo does not save anything, and the yellow $ pads do not pay out yet. Glass and water are plain Parts made by `Tanks.luau`.
 The fish loops are fitted to each tank during export, so fish do not pass through the scenery or each other. Edit tanks and costs in `tools/base.py`.

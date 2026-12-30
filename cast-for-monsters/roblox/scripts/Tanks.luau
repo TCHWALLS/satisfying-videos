@@ -59,9 +59,21 @@ function Tanks.newBase(cf)
 	ground:PivotTo(cf)
 	ground.Parent = folder
 	folder.Parent = workspace
-	local base = { folder = folder, cframe = cf, tanks = {} }
+	local base = { folder = folder, cframe = cf, tanks = {}, spots = {} }
+	local function place(info)
+		local at = cf * CFrame.new(info.x, TankData.base.ground, info.z) * CFrame.Angles(0, math.rad(info.yaw), 0)
+		local stand = Models[info.stand.model]:Clone()
+		stand:PivotTo(at)
+		stand.Parent = folder
+		return at, stand
+	end
+	-- base.spots.robux and base.spots.training: free areas either side of the lane entrance
+	for name, info in TankData.spots do
+		local at, stand = place(info)
+		base.spots[name] = { cframe = at, stand = stand, item = info.item, stations = info.stations }
+	end
 	for i, pad in TankData.pads do
-		local at = cf * CFrame.new(pad.x, TankData.base.ground, pad.z) * CFrame.Angles(0, math.rad(pad.yaw), 0)
+		local at = place(pad)
 		base.tanks[i] = { cframe = at, level = 0, fish = {} }
 		Tanks.setLevel(base, i, 1)
 	end
@@ -95,11 +107,7 @@ function Tanks.capacity(base, slot)
 	return Tanks.Levels[base.tanks[slot].level].capacity
 end
 
-function Tanks.addFish(base, slot, creature, mutation)
-	local tank = base.tanks[slot]
-	if #tank.fish >= Tanks.capacity(base, slot) then
-		return nil
-	end
+local function clone(creature, mutation)
 	local info = TankData.fish[creature]
 	local fish = Models[info.model]:Clone()
 	fish:SetAttribute("Creature", creature)
@@ -115,6 +123,22 @@ function Tanks.addFish(base, slot, creature, mutation)
 			end
 		end
 	end
+	return fish
+end
+
+-- A light copy of a creature for display, length studs long. Not counted in any tank.
+function Tanks.display(creature, mutation, length)
+	local model = clone(creature, mutation)
+	model:ScaleTo(length / TankData.fish[creature].length)
+	return model
+end
+
+function Tanks.addFish(base, slot, creature, mutation)
+	local tank = base.tanks[slot]
+	if #tank.fish >= Tanks.capacity(base, slot) then
+		return nil
+	end
+	local fish = clone(creature, mutation)
 	table.insert(tank.fish, fish)
 	fit(tank, fish)
 	renumber(tank)

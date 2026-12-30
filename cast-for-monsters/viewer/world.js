@@ -32,7 +32,7 @@ export function world(canvas) {
   scene.add(hemi, sun, sun.target);
   const key = new THREE.DirectionalLight('#fff', .85); scene.add(key, key.target);
   // Water: stepped, blocky ripples so it sits with the bricks
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(1200, LEN * 5 + 900).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: U,
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1200, LEN * 5 + 1500).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: U,
     vertexShader: 'varying vec3 w;varying float z;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;vec4 v=viewMatrix*p;z=-v.z;gl_Position=projectionMatrix*v;}',
     fragmentShader: `varying vec3 w;varying float z;uniform vec3 a,b,fog;uniform float t,near,far;
       void main(){vec2 c=floor(w.xz/1.6)*1.6;float s=sin(c.x*.21+t*.9)+sin(c.y*.17-t*1.1)+sin((c.x+c.y)*.31+t*.7)+sin((c.x-c.y)*.13-t*.5);
@@ -49,8 +49,8 @@ export function world(canvas) {
     for (const k of ['top', 'low', 'fog', 'a', 'b']) U[k].value.copy(mixK(k, f, i, j));
     const push = Math.max(0, cam.position.distanceTo(focus) - 45); U.near.value = scene.fog.near = n('near') + push; U.far.value = scene.fog.far = n('far') + push; scene.fog.color.copy(U.fog.value); U.t.value = t; U.dark.value = n('dark'); hemi.intensity = 2.15 - .35 * n('dark'); sun.intensity = 2.5 - .5 * n('dark');
     hemi.color.copy(mixK('amb', f, i, j)); hemi.groundColor.copy(mixK('gnd', f, i, j)); sun.color.copy(mixK('sun', f, i, j));
-    sun.target.position.set(0, 4, focus.z); sun.position.set(-70, 120, focus.z + 75); sky.position.copy(cam.position); key.position.copy(cam.position); key.target.position.copy(focus);
-    segs.forEach((s, q) => { s.root.visible = q >= from && cam.position.z > -(q + 1) * LEN - 25 && cam.position.z - 330 < -q * LEN; });
+    const wide = focus.z > 15 ? 135 : 85, sc = sun.shadow.camera; if (sc.right !== wide) { sc.left = sc.bottom = -wide; sc.right = sc.top = wide; sc.updateProjectionMatrix(); } sun.target.position.set(0, 4, focus.z); sun.position.set(-70, 120, focus.z + 75); sky.position.copy(cam.position); key.position.copy(cam.position); key.target.position.copy(focus);
+    segs.forEach((s, q) => { s.root.visible = q >= from && cam.position.z > -(q + 1) * LEN - 25 && cam.position.z - 480 < -q * LEN; });
     P.render(scene, cam, subject);
   };
   return { R, scene, cam, render, size, addZone, segs };

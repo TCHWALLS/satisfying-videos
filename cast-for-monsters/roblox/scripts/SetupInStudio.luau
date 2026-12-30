@@ -110,6 +110,12 @@ if dataModule then
 		end
 	end
 	template(TankData.base, true)
+	for _, pad in TankData.pads do
+		template(pad.stand, true)
+	end
+	for _, spot in TankData.spots do
+		template(spot.stand, true)
+	end
 	for _, info in TankData.levels do
 		template(info, false)
 	end

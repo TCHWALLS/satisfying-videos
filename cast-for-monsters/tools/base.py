@@ -151,44 +151,81 @@ def t10():
     s.G, s.Pt = (np.insert(q, [8]*7, q[:, 8:9], 1) for q in (s.G, s.Pt)); s.n = s.G.shape; return s     # deepen the pond
 TANKS = [t1, t2, t3, t4, t5, t6, t7, t8, t9, t10]
 
-PADS = [dict(x=sx*18, z=26+52*i, yaw=90*sx) for sx in (-1, 1) for i in range(3)]     # front-centre of each tank, facing the path
-GROUND = 3
-def player_base():
-    s = Zone.__new__(Zone); Vox.__init__(s, 'PlayerBase', 1.0, (-64, 64), (-8, 48), (0, 160)); s.static = True; s.parts = ['Ground', 'Cliffs']; s.rig = {p: dict(s.rig['Body']) for p in s.parts}; s.part = 'Ground'; s.r = random.Random(5); s.seed = 5; s.used = []
-    c = s.reg((-64, -8, 0), (64, 48, 160), False); X, Y, Z = c.rx, c.y, c.z; ax = np.abs(X); e = 60+np.floor((noise(np.sign(X[:, :1])*9, 0*Z[:, :1], np.floor(Z[:, :1]/3)*3, .12, 4)-.5)*5); g = GROUND
-    s.put(c, (ax < e) & (Y < g) & (Y > -7-np.floor(h2(np.floor(X/4), np.floor(Z/4), 2)*2)), s.mixc(['#d98a35', '#b9651f', '#e8a048'], .2, 1)); s.put(c, (ax < e) & (Y < g) & (Y > g-1.2-np.where(ax > e-2, np.floor(h2(np.floor(Z/2), 0, 1)*3)+1, 0)), s.mixc(['#2fbf2a', '#4ad62e', '#8cf23c', '#3fcf34'], .085, 2))
-    o, y, w = s.C('#ff9a1f'), s.C('#ffd21f'), s.C('#ffffff'); nw = s.C('#ffffff', True)
-    s.box((-13, g-1, 0), (13, g, 150), lambda c: np.where((np.floor((c.rx+13)/6.5)+np.floor(c.z/6.5)) % 2 == 0, o, y), m=False); [s.box((a, g-1, 0), (a+1, g+1, 150), nw, m=False) for a in (-14, 13)]
-    st = s.mixc(['#aeb8d2', '#c8d2ea', '#8d97b5'], .2, 3); dk = s.C('#54608a')
-    for i, p in enumerate(PADS):
-        sg = 1 if p['x'] > 0 else -1; z = p['z']; B = lambda d0, d1, y0, y1, a, b, col: s.box((sg*d0, y0, z+a), (sg*d1, y1, z+b), col, m=False)
-        B(17, 57, g-1, g, -24, 24, st); [B(17, 57, g-1, g, a, a+1, dk) for a in (-24, 23)]; [B(a, a+1, g-1, g, -24, 24, dk) for a in (17, 56)]
-        up, dl = s.C('#3dff5a', True), s.C('#ffe14a', True); gr = s.C('#1c8a34'); br = s.C('#c98a12')
-        for a, icon, f1, f2 in ((-8, ['..#..', '.###.', '#####', '..#..', '..#..'], gr, up), (2, ['.####', '#.#..', '.###.', '..#.#', '####.'], br, dl)):                         # upgrade and collect pads
-            B(6, 13, g, g+1, a, a+7, f1)
-            for r, row in enumerate(icon):
-                for q, ch in enumerate(row):
-                    if ch == '#': k = a+1+(q if sg > 0 else 4-q); B(11-r, 12-r, g, g+1, k, k+1, f2)
-        wd = s.C('#7a4326'); B(14, 16, g, g+9, -22, -20, wd); B(13, 16, g+5, g+12, -24, -17, wd); B(12, 13, g+6, g+11, -22, -19, wd)                                     # number post
-        for r, dg in enumerate(G5[str(i+1)]):
+# Everything stands on a ring around RING_Z, open toward the lane. Angle 0 is the back of the ring, minus is the player's left.
+RING_R, RING_Z, GROUND = 70, 84, 4
+def slot(deg): t = math.radians(deg); return dict(x=round(RING_R*sin(t), 4), z=round(RING_Z+RING_R*cos(t), 4), yaw=deg)
+PADS = [dict(slot(-100+40*i), stand=f'TankStand{i+1}') for i in range(6)]
+SPOTS = dict(robux=dict(slot(-137), stand='RobuxSpot', item=[0, 5, 11]), training=dict(slot(137), stand='TrainingSpot', stations=[[-12, 0, 7], [0, 0, 7], [12, 0, 7]]))
+
+def plain(name, X, Y, Z, parts=('Ground',)):
+    s = Zone.__new__(Zone); Vox.__init__(s, name, 1.0, X, Y, Z); s.static = True; s.parts = list(parts); s.rig = {p: dict(s.rig['Body']) for p in s.parts}; s.part = s.parts[0]; s.r = random.Random(5); s.seed = 5; s.used = []; return s
+def text(s, l, y, z, col, k=1):
+    """letters facing the ring centre (-z), one block thick"""
+    for ci, ch in enumerate(l):
+        for r, dg in enumerate(G5[ch]):
             for q in range(3):
-                if int(dg) >> (2-q) & 1: u = q if sg > 0 else 2-q; B(12, 13, g+10-r, g+11-r, -22+u, -21+u, w)
-    # gate over the path
-    wd, wl = s.C('#8a4f22'), s.C('#c98a45')
+                if int(dg) >> (2-q) & 1: a = math.floor((len(l)*4-1)*k/2)-(ci*4+q+1)*k; s.box((a, y-(r+1)*k, z), (a+k, y-r*k, z+1), col, m=False)
+
+def player_base():
+    s = plain('PlayerBase', (-122, 122), (-5, 48), (0, 208), ('Ground', 'Cliffs')); c = s.reg((-122, -5, 0), (122, 24, 208), False); X, Y, Z = c.rx, c.y, c.z; dz = Z-RING_Z; r = np.hypot(X, dz); an = np.arctan2(X, dz); g = 3
+    wob = np.floor((noise(np.round(np.sin(an)*20), 0*X, np.round(np.cos(an)*20), .23, 4)-.5)*6); e = 117+wob; land = (r < e) | ((np.abs(X) < 58) & (Z < 60))
+    s.put(c, land & (Y < g), s.mixc(['#d98a35', '#b9651f', '#e8a048'], .1, 1)); s.put(c, land & (Y < g) & (Y > g-1.2-np.where((r > e-2) | (Z < 1), np.floor(h2(np.floor(an*60), np.floor(X/2), 1)*3)+1, 0)), s.mixc(['#2fbf2a', '#4ad62e', '#8cf23c', '#3fcf34'], .06, 2))
+    o, y, w = s.C('#ff9a1f'), s.C('#ffd21f'), s.C('#ffffff'); nw = s.C('#ffffff', True); top = (Y < g) & (Y > g-1); chk = np.where((np.floor((X+130)/6.5)+np.floor(Z/6.5)) % 2 == 0, o, y); st = s.mixc(['#aeb8d2', '#c8d2ea', '#8d97b5'], .12, 3); lane = (np.abs(X) < 13) & (Z < RING_Z)
+    walk = (r > 40) & (r < 58) & ~((np.abs(X) < 13) & (dz < 0)); s.put(c, top & (r < 74) & (r > 58), st); s.put(c, top & walk, chk)                          # stone apron and ring walk
+    s.put(c, top & (lane | (r < 18)), chk); lip = (Y < g+1) & (Y > g-1); s.put(c, lip & (np.abs(X) > 13) & (np.abs(X) < 14) & (Z < RING_Z-17), nw); s.put(c, (Y < g) & (Y > g-1) & (np.abs(r-18.5) < .8) & ~lane, nw); s.put(c, top & (np.abs(r-58.5) < .7) & ~lane, nw); s.put(c, top & (np.abs(r-39.5) < .7) & ~lane, w)
+    s.put(c, (Y < g+1) & (Y > g-1) & (r < 9), w); s.put(c, (Y < g+2) & (Y > g) & (r < 7), nw)                                                                    # spawn plate in the middle
+    wd, wl = s.C('#8a4f22'), s.C('#c98a45')                                                                                                                 # gate over the lane entrance
     for sg in (1, -1): s.box((sg*15, g-1, 2), (sg*19, g+26, 6), lambda c: np.where(np.floor(c.y/3) % 2 == 0, wd, wl), m=False); s.box((sg*14, g+26, 1), (sg*20, g+28, 7), nw, m=False)
     s.box((-19, g+11, 3), (19, g+25, 5), wd, m=False); s.box((-18, g+12, 2), (18, g+24, 6), s.C('#1f6fe8'), m=False); s.box((-20, g+25, 2), (20, g+27, 6), s.C('#2affe0', True), m=False)
     for li, l in enumerate(('MONSTER', 'TANKS')):
         for ci, ch in enumerate(l):
-            for r, dg in enumerate(G5[ch]):
+            for q_, dg in enumerate(G5[ch]):
                 for q in range(3):
-                    if int(dg) >> (2-q) & 1: u = -(len(l)*4-1)/2+ci*4+q; yy = g+22-li*6-r; a = math.floor(u); s.box((a, yy, 6), (a+1, yy+1, 7), w, m=False); s.box((-a-1, yy, 1), (-a, yy+1, 2), w, m=False)
-    # fences, lamps, palms, back cliff
-    for sg in (1, -1):
-        for k in range(26): s.box((sg*58, g-1, 4+k*6), (sg*59.5, g+5, 6+k*6), wd, m=False)
-        for h in (1, 3): s.box((sg*58, g+h, 4), (sg*59, g+h+1, 156), wl, m=False)
-        for z in (52, 104): s.lamp(sg*16, g, z, '#ffc84a', h=10); s.tree(sg*38, g, z, 0, R=3); s.blob(sg*30, g, z, (2.6, 2.6, 1.8), ['#1fae32', '#58de2e']); s.blob(sg*46, g, z, (2.6, 2.6, 1.8), ['#1fae32', '#58de2e'])
-    s.part = 'Cliffs'; H = 16+np.floor((noise(np.floor(X[:, :1]/6)*6, 0*X[:, :1], 0*X[:, :1], .09, 7)-.5)*18)-np.floor(ax/60*6); dep = 152+np.floor(h2(np.floor(X/5), np.floor(Y/7), 3)*3); cl = (Z > dep) & (Z < 160) & (ax < 60) & (Y < g+H); s.put(c, cl & (Y > -6), s.mixc(['#a8481c', '#c25a22', '#8a3816', '#d97a35'], .1, 6)); ms = s.mixc(['#2fbf2a', '#58de2e', '#9cf53a'], .14, 9); dl_ = 2+np.floor(h2(np.floor(X/2), 0, 10)*6); s.put(c, (Z > dep-1.5) & (Z < 160) & (ax < 60) & (Y < g+H+1) & (Y > g+H-np.where(Z < dep+1, dl_, 1)), ms)
-    s.part = 'Ground'; s.box((-9, g-1, 142), (9, g+1, 152), s.C('#ffffff'), m=False); s.box((-7, g+1, 144), (7, g+2, 151), nw, m=False); return s
+                    if int(dg) >> (2-q) & 1: a = math.floor(-(len(l)*4-1)/2+ci*4+q); yy = g+22-li*6-q_; s.box((a, yy, 6), (a+1, yy+1, 7), w, m=False); s.box((-a-1, yy, 1), (-a, yy+1, 2), w, m=False)
+    for deg in (-150, -80, -40, 0, 40, 80, 150):                                                                                                              # planters on the lawn
+        t = math.radians(deg); x, z = 29*sin(t), RING_Z+29*cos(t); s.blob(x, g, z, (3.4, 3, 3.4), ['#1fae32', '#58de2e']); s.bx(x, g+2, z, 2, 3, 2, s.C(['#ff5cf0', '#ffe14a', '#2affe0'][abs(deg)//40 % 3], True))
+    # low rock wall behind the ring, open at the lane
+    s.part = 'Cliffs'; H = 5+np.floor(noise(np.round(np.sin(an)*14), 0*X, np.round(np.cos(an)*14), .3, 7)*9); back = np.abs(an) < 2.5; cl = (r > 112.5+np.floor(h2(np.floor(an*24), np.floor(Y/5), 3)*2)) & (r < e) & back
+    s.put(c, cl & (Y < g+H), s.mixc(['#a8481c', '#c25a22', '#8a3816', '#d97a35'], .1, 6)); s.put(c, cl & (Y < g+H+1) & (Y > g+H-1-np.floor(h2(np.floor(an*50), 0, 10)*3)), s.mixc(['#2fbf2a', '#58de2e', '#9cf53a'], .14, 9)); s.part = 'Ground'
+    for deg in (-120, -80, -40, 0, 40, 80, 120): t = math.radians(deg); s.tree(round(106*sin(t)), g, round(RING_Z+106*cos(t)), 13, R=5)
+    return s
+
+def stand(i):
+    """Plot for tank i in tank space: y 0 is the floor the tank rests on, -z faces the middle of the ring."""
+    s = plain(f'TankStand{i+1}', (-26, 26), (-2, 6), (-20, 44)); st = s.mixc(['#aeb8d2', '#c8d2ea', '#8d97b5'], .14, i); dk, gd, w = s.C('#54608a'), s.C('#ffc400'), s.C('#ffffff', True)
+    s.box((-23, -1, -3), (23, 0, 40), dk, m=False); s.box((-22, -1, -2), (22, 0, 39), st, m=False); s.box((-14, -1, -16), (14, 0, -3), gd, m=False); s.box((-13, -1, -15), (13, 0, -3), dk, m=False)
+    for x0, icon, a, b in ((5, ['..#..', '.###.', '#####', '..#..', '..#..'], '#1c8a34', '#3dff5a'), (-12, ['.####', '#.#..', '.###.', '..#.#', '####.'], '#c98a12', '#ffe14a')):
+        s.box((x0, 0, -12), (x0+7, 1, -5), s.C(a), m=False)
+        for r, row in enumerate(icon):
+            for q, ch in enumerate(row):
+                if ch == '#': s.box((x0+5-q, 0, -7-r), (x0+6-q, 1, -6-r), s.C(b, True), m=False)
+    for r, dg in enumerate(G5[str(i+1)]):
+        for q in range(3):
+            if int(dg) >> (2-q) & 1: s.box((1-2*q, -1, -6-2*r), (3-2*q, 0, -4-2*r), w, m=False)
+    return s
+
+def arch(s, l, frame, board, neon, sub=None):
+    for sg in (1, -1): s.box((sg*17, -1, 20), (sg*20, 22, 23), frame, m=False); s.box((sg*16, 22, 19), (sg*20, 24, 24), neon, m=False)
+    s.box((-17, 11, 21), (17, 22, 23), frame, m=False); s.box((-17, 12, 20), (17, 21, 22), board, m=False); s.box((-17, 22, 20), (17, 23, 23), neon, m=False); text(s, l, 19, 19, s.C('#ffffff'))
+
+def robux_spot():
+    s = plain('RobuxSpot', (-22, 22), (-2, 30), (-6, 28)); p = s.mixc(['#7a2fe8', '#8a3cff', '#6a1fd0'], .12, 2); gd, gd2, nw = s.C('#ffc400'), s.C('#ffe566'), s.C('#ffe14a', True); s.box((-20, -1, -4), (20, 0, 25), gd, m=False); s.box((-19, -1, -3), (19, 0, 24), p, m=False)
+    c = s.reg((-16, -1, -4), (16, 6, 25), False); r = np.hypot(c.rx, c.z-11)
+    for R, h, q in ((12, 1, gd), (10, 2, nw), (9, 3, gd2), (8, 4, s.C('#5a1fb8')), (7, 5, gd)): s.put(c, (r < R) & (c.y > h-1) & (c.y < h), q)
+    arch(s, 'LIMITED', gd, s.C('#5a1fb8'), nw)
+    for x in (-16, 16): s.bx(x, 0, 1, 4, 5, 4, gd); s.bx(x, 5, 1, 2, 4, 2, s.C('#ff5cf0', True)); s.bx(x, 6, 1, 4, 2, 4, s.C('#ff5cf0', True))
+    return s
+
+def training_spot():
+    s = plain('TrainingSpot', (-22, 22), (-2, 30), (-6, 28)); m = s.mixc(['#1f8fff', '#3aa0ff', '#1478e0'], .12, 2); w, rd, dk, cy = s.C('#ffffff'), s.C('#ff3b2f'), s.C('#2a3450'), s.C('#2affe0', True); s.box((-20, -1, -4), (20, 0, 25), rd, m=False); s.box((-19, -1, -3), (19, 0, 24), m, m=False)
+    c = s.reg((-20, -1, -4), (20, 1, 25), False)
+    for x, _, z in SPOTS['training']['stations']: r = np.hypot(c.rx-x, c.z-z); s.put(c, (c.y < 0) & (r < 5.2), w); s.put(c, (c.y < 0) & (r < 4.3), dk); s.put(c, (c.y < 0) & (r < 2.2), cy)       # where players stand
+    arch(s, 'TRAINING', rd, s.C('#1450c8'), cy)
+    for x in (-13, 13):                                                                                                                                     # weights along the back edge
+        s.bx(x, 0, 17.5, 7, 2, 2, s.C('#c8d2ea')); [s.bx(x+q, 0, 17.5, 2, 5, 5, dk) for q in (-3, 3)]
+    return s
+PLOT = [player_base]+[lambda i=i: stand(i) for i in range(6)]+[robux_spot, training_spot]
+
 
 def mini(fn):
     """light one-mesh version of a creature for tanks: every f x f x f blocks become one"""

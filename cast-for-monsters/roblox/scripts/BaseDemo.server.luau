@@ -1,10 +1,13 @@
 -- Script, ServerScriptService. A working demo: gives each player a base, starter fish and upgrade prompts.
 -- Cash is a plain leaderstat and nothing is saved yet. Swap charge() for your own money system.
 local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Tanks = require(ServerScriptService:WaitForChild("Tanks"))
 local START_CASH = 1000000
-local SPACING = 180
+local SPACING = 260
+local OFFER_PRODUCT_ID = 0 -- your developer product id; 0 leaves the Robux spot empty
+local OFFER_CREATURE, OFFER_MUTATION = "KelpDragon", "Golden" -- what stands on the pedestal
 local taken = {}
 local bases = {}
 
@@ -32,7 +35,7 @@ local function addPrompt(player, base, slot)
 	local pad = Instance.new("Part") -- sits on the green upgrade pad in front of the tank
 	pad.Name = "UpgradePad"
 	pad.Size = Vector3.new(7, 1, 7)
-	pad.CFrame = tank.cframe * CFrame.new(slot > 3 and 4.5 or -4.5, 1, -8.5)
+	pad.CFrame = tank.cframe * CFrame.new(8.5, 1, -8.5)
 	pad.Transparency = 1
 	pad.Anchored = true
 	pad.CanCollide = false
@@ -58,6 +61,26 @@ local function addPrompt(player, base, slot)
 	refresh()
 end
 
+-- Shows the offer on the front-left pedestal. Granting it belongs in your MarketplaceService.ProcessReceipt handler.
+local function addOffer(base)
+	if OFFER_PRODUCT_ID == 0 then
+		return
+	end
+	local spot = base.spots.robux
+	local item = Tanks.display(OFFER_CREATURE, OFFER_MUTATION, 12)
+	item:PivotTo(spot.cframe * CFrame.new(spot.item[1], spot.item[2] + 5, spot.item[3]))
+	item.Parent = base.folder
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Buy"
+	prompt.ObjectText = OFFER_MUTATION .. " " .. OFFER_CREATURE
+	prompt.MaxActivationDistance = 16
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = item:FindFirstChildWhichIsA("BasePart", true)
+	prompt.Triggered:Connect(function(who)
+		MarketplaceService:PromptProductPurchase(who, OFFER_PRODUCT_ID)
+	end)
+end
+
 local function join(player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -73,6 +96,7 @@ local function join(player)
 	taken[plot] = player
 	local base = Tanks.newBase(CFrame.new((plot - 1) * SPACING, 0, 20))
 	bases[player] = base
+	addOffer(base)
 	for slot = 1, #base.tanks do
 		addPrompt(player, base, slot)
 	end
