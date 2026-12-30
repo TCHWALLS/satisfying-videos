@@ -40,3 +40,31 @@ show at once, so only outline creatures near the player once pens fill up.
 `tools/vox.py` is the sculpting kit, `tools/creatures.py` and `tools/zones.py` are the models.
 Needs Python with numpy and Pillow: `python3 tools/export.py` rebuilds everything in about 25 seconds.
 To see the viewer locally, serve this folder (`python3 -m http.server`) and open `/viewer/`.
+
+## Player base: six tanks, ten levels
+
+`roblox/base/` holds `PlayerBase`, `Tank1` to `Tank10`, and a light one-piece `*_Mini` version of each creature for the tanks.
+A tank holds level + 2 fish: 3 at level 1, 12 at level 10 (72 fish in a maxed base).
+
+| Level | Tank | Holds | Cost (placeholder) |
+|---|---|---|---|
+| 1 | Starter Tank | 3 | free |
+| 2 | Bubble Box | 4 | $500 |
+| 3 | Reef Tank | 5 | $5K |
+| 4 | Castle Tank | 6 | $60K |
+| 5 | Treasure Vault | 7 | $750K |
+| 6 | Volcano Tank | 8 | $10M |
+| 7 | Crystal Temple | 9 | $150M |
+| 8 | Shipwreck Tank | 10 | $2.5B |
+| 9 | Kraken's Grip | 11 | $40B |
+| 10 | Monster Pond | 12 | $750B |
+
+Setup, on top of the steps above:
+
+1. Import every `.glb` in `roblox/base/` with the 3D Importer.
+2. Add `TankData.luau` as a ModuleScript named `TankData` in ReplicatedStorage, then run `SetupInStudio.luau`. It moves the models to `ReplicatedStorage.Models`.
+3. Add `Tanks.luau` as a ModuleScript named `Tanks` in ServerScriptService, `BaseDemo.server.luau` as a Script beside it, and `TankFish.client.luau` as a LocalScript in StarterPlayerScripts.
+4. Press Play. You get a base, three fish, $1M of test cash and an upgrade prompt on each green pad.
+
+The demo does not save anything, and the yellow $ pads do not pay out yet. Glass and water are plain Parts made by `Tanks.luau`.
+The fish loops are fitted to each tank during export, so fish do not pass through the scenery or each other. Edit tanks and costs in `tools/base.py`.

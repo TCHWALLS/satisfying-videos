@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Cast for Monsters models</title>
-<meta name="claude:search" content="3D viewer for Cast for Monsters, a Roblox fishing game concept. Fly down five stud-voxel ocean zones from a sunny beach to a shipwreck graveyard, and inspect ten sea creatures in each size and mutation. Trending Roblox voxel stud style with black outlines and neon glow, full-screen scene, drag to orbit.">
+<meta name="claude:search" content="3D viewer for Cast for Monsters, a Roblox fishing game concept. Upgrade six fish tanks through ten levels, from a starter tank to a monster pond. Fly down five stud-voxel ocean zones from a sunny beach to a shipwreck graveyard, and inspect ten sea creatures in each size and mutation. Trending Roblox voxel stud style with black outlines and neon glow, full-screen scene, drag to orbit.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -22,21 +22,23 @@ footer{position:fixed;inset:auto 0 0;padding:0 16px 14px;display:grid;gap:10px;p
 .zone{font-size:17px;font-family:"Lilita One",Nunito,sans-serif}
 #mut button::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:7px;vertical-align:-2px;background:var(--c)}
 #msg{position:fixed;inset:44% 16px auto;text-align:center;font-size:22px;pointer-events:none}
-body.riding .hide{display:none}
+body.riding .hide,body.riding .show,body.base .pet,body:not(.base) .show{display:none}#lv button{min-width:44px;padding:6px 8px}
 @media(max-width:640px){button{padding:5px 11px;font-size:15px}footer{gap:6px;padding:0 8px 10px}}
 @media(max-height:560px){.who h2{font-size:26px}.who p{display:none}}
 </style></head><body>
 <canvas id="c" aria-label="3D scene. Drag to look around, scroll or pinch to zoom."></canvas>
 <header><h1>Cast for Monsters</h1><button id="ride" aria-pressed="false">Fly the lane</button></header>
-<p id="msg" role="status">Loading the beach…</p>
+<p id="msg" role="status">Loading the base…</p>
 <footer>
 <div class="who hide"><h2 id="name"></h2><div class="inc" id="inc"></div><p id="info"></p></div>
-<div class="bar hide"><div class="row" id="tier"></div><div class="row" id="size"></div><div class="row" id="mut"></div></div>
+<div class="bar hide pet"><div class="row" id="tier"></div><div class="row" id="size"></div><div class="row" id="mut"></div></div>
+<div class="bar show"><div class="row" id="pads"></div><div class="row" id="lv"></div><div class="row" id="sets"></div></div>
 <div class="row" id="zones"></div>
 </footer>
 <script type="module">
 import { THREE, build } from './brick.js';
 import { world, ZONES, LEN } from './world.js';
+import { tank, swimPose } from './base.js';
 const $ = i => document.getElementById(i), msg = $('msg');
 const FILES = ['Zone1_Shallows', 'Zone2_CoralReef', 'Zone3_KelpForest', 'Zone4_DeepBlue', 'Zone5_ShipwreckGraveyard'];
 const PETS = [ // [file, name, rarity, base $/s] common then headliner, per zone
@@ -47,7 +49,8 @@ const PETS = [ // [file, name, rarity, base $/s] common then headliner, per zone
   [['RustyPiranha', 'Rusty Piranha', 'Common', 781250], ['GhostKraken', 'Ghost Kraken', 'Legendary', 117187500]]];
 const SIZES = [['Normal', 1, 1], ['Big', 2, 1.35], ['Huge', 5, 1.8], ['Massive', 15, 2.5], ['Colossal', 50, 3.6]];
 const MUTS = [['None', 1, '#cfd8e0'], ['Golden', 2, '#ffc928'], ['Neon', 4, '#ff4fd8'], ['Frozen', 8, '#8fd6ff'], ['Radioactive', 20, '#84e816'], ['Prismatic', 100, 'linear-gradient(120deg,#ff5f6d,#ffd21f,#4affa0,#4aa8ff,#c05cff)']];
-const st = { z: 0, tier: 1, size: 0, mut: 0, ride: false };
+const LV = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const st = { z: 0, tier: 1, size: 0, mut: 0, ride: false, base: true, pad: -1 };
 const money = n => { const u = ['', 'K', 'M', 'B', 'T']; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return '$' + (n >= 100 || n % 1 === 0 ? Math.round(n) : n.toFixed(1)) + u[i] + '/s'; };
 let W; try { W = world($('c')); } catch (e) { msg.textContent = 'This viewer needs WebGL, which is turned off in this browser.'; throw e; }
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -60,6 +63,22 @@ const angler = new THREE.Group(); { const b = (x, y, z, w, h, d, c) => { const m
   b(-.5, 1.7, 0, .95, 2, 1, '#2b5fa8'); b(.5, 1.7, 0, .95, 2, 1, '#2b5fa8'); b(0, 3.7, 0, 2, 2, 1, '#ff5147'); b(-1.5, 3.7, 0, .95, 2, 1, '#ffd29b'); b(1.5, 4.2, .7, .95, .95, 2, '#ffd29b'); b(0, 5.3, 0, 1.2, 1.2, 1.2, '#ffd29b'); b(0, 6, 0, 2, .25, 2, '#ffe39a'); b(0, 6.3, 0, 1.2, .5, 1.2, '#ffe39a');
   const r = b(1.5, 6.3, 3, .16, 6, .16, '#5a3014'); r.rotation.x = .75; } W.scene.add(angler);
 
+// ---- player base: six tanks, ten levels ----
+const base = new THREE.Group(), slots = [], protos = {}, MINI = PETS.flat().map(p => p[0]); let BD, baseReady; W.scene.add(base); base.visible = false; const levels = [1, 3, 5, 7, 9, 10];
+const proto = n => protos[n] ||= get(n).then(d => { const b = d.panes ? tank(d) : build(d); return { root: b.root, swim: d.swim, len: d.len, box: b.box }; });
+async function setTank(i, lv, pop) {
+  const [T, ...F] = await Promise.all([proto('Tank' + lv), ...MINI.map(m => proto(m + '_Mini'))]); if (levels[i] !== lv) return; const p = BD.pads[i], g = new THREE.Group(), n = lv + 2; g.add(T.root.clone());
+  const fish = Array.from({ length: n }, (_, k) => { const m = F[(k * 3 + i * 2) % 10], f = m.root.clone(); f.scale.setScalar(T.swim.fish / m.len); f.traverse(o => { o.castShadow = false; o.receiveShadow = false; }); g.add(f); return f; });
+  g.position.set(p.x, BD.ground, p.z); g.rotation.y = p.yaw * Math.PI / 180; if (slots[i]) base.remove(slots[i].g); base.add(g); slots[i] = { g, fish, swim: T.swim, box: T.box, pop: pop && !still ? 0 : 1 };
+}
+const ease = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
+function showBase() {
+  st.base = true; document.body.classList.add('base'); paint(); const i = st.pad, L = levels[i];
+  baseReady ||= Promise.all([get('base').then(d => BD = d), proto('PlayerBase').then(b => base.add(b.root)), loadZone(0)]).then(() => Promise.all(levels.map((l, k) => setTank(k, l))));
+  baseReady.then(() => { msg.textContent = ''; if (i >= 0 && st.base) { const N = BD.levels; $('name').textContent = N[L - 1][0]; $('info').textContent = `Tank ${i + 1}, level ${L} of 10` + (L < 10 ? `. Next: ${N[L][0]} for ${money(N[L][1]).slice(0, -2)}` : '. Max level'); } }, () => { msg.textContent = 'The base did not load. Reload the page to try again.'; });
+  $('inc').textContent = `Holds ${i < 0 ? levels.reduce((a, b) => a + b + 2, 0) : L + 2} fish`; if (i < 0) { $('name').textContent = 'Your base'; $('info').textContent = 'Pick a tank, then a level'; }
+}
+const setAll = f => { levels.forEach((_, i) => { levels[i] = f(i); if (baseReady) baseReady.then(() => setTank(i, levels[i], true)); }); st.pad = -1; showBase(); };
 const pets = {}; let cur = null, tok = 0, yaw = -.85, pitch = .16, zoom = 1, dist = 30, tgt = new THREE.Vector3(0, 6, -22), pos = new THREE.Vector3(0, 16, 60), R0 = 10, idle = 0;
 async function show() {
   const t = ++tok, [f, name, rar, base] = PETS[st.z][st.tier], S = SIZES[st.size], M = MUTS[st.mut]; paint();
@@ -74,13 +93,14 @@ async function show() {
   for (const i of [st.z + 1, st.z - 1]) if (ZONES[i]) loadZone(i).catch(() => {});
 }
 const btns = (id, L, cb) => $(id).append(...L.map((l, i) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => cb(i); return b; }));
-btns('zones', ZONES.map(z => z.name), i => { setRide(false); st.z = i; show(); }); [...$('zones').children].forEach(b => b.className = 'zone');
+btns('zones', ['Your base', ...ZONES.map(z => z.name)], i => { setRide(false); zoom = 1; if (!i) return showBase(); st.base = false; document.body.classList.remove('base'); st.z = i - 1; show(); });
+btns('pads', ['All', 1, 2, 3, 4, 5, 6].map((v, i) => i ? 'Tank ' + v : v), i => { st.pad = i - 1; zoom = 1; yaw = -.85; pitch = .16; showBase(); }); btns('lv', LV.map(v => 'Lv ' + v), i => { if (st.pad < 0) st.pad = 0; levels[st.pad] = i + 1; baseReady.then(() => setTank(st.pad, i + 1, true)); showBase(); }); btns('sets', ['New player', 'Mixed', 'Maxed'], i => setAll(k => [1, [1, 3, 5, 7, 9, 10][k], 10][i])); [...$('zones').children].forEach(b => b.className = 'zone');
 btns('tier', ['Common', 'Headliner'], i => { st.tier = i; zoom = 1; show(); }); btns('size', SIZES.map(s => s[0]), i => { st.size = i; show(); }); btns('mut', MUTS.map(m => m[0]), i => { st.mut = i; show(); });
 [...$('mut').children].forEach((b, i) => b.style.setProperty('--c', MUTS[i][2]));
-function paint() { for (const [id, v] of [['zones', st.z], ['tier', st.tier], ['size', st.size], ['mut', st.mut]]) [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === v)); }
+function paint() { for (const [id, v] of [['zones', st.base ? 0 : st.z + 1], ['pads', st.pad + 1], ['lv', st.pad < 0 ? -1 : levels[st.pad] - 1], ['tier', st.tier], ['size', st.size], ['mut', st.mut]]) [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === v)); }
 let rt = 0;
 function setRide(on) { st.ride = on; document.body.classList.toggle('riding', on); $('ride').textContent = on ? 'Stop' : 'Fly the lane'; $('ride').setAttribute('aria-pressed', on); if (on) { rt = 0; ZONES.forEach((_, i) => loadZone(i).catch(() => {})); } }
-$('ride').onclick = () => setRide(!st.ride);
+$('ride').onclick = () => { setRide(!st.ride); if (!st.ride) st.base ? showBase() : show(); };
 const P = new Map(); let pinch = 0; const c = $('c');
 c.onpointerdown = e => { P.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); idle = 0; };
 c.onpointermove = e => { const o = P.get(e.pointerId); if (!o) return; idle = 0;
@@ -92,17 +112,24 @@ const size = () => { const w = innerWidth, h = innerHeight; W.size(w, h, Math.mi
 const CY = .3, v = new THREE.Vector3(), look = new THREE.Vector3(0, 6, -22), clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(.05, clock.getDelta()), t = still ? 0 : clock.elapsedTime, k = 1 - Math.exp(-dt * 3.2);
-  if (st.ride) { rt += dt * 17; const z = 20 - rt; if (z < -LEN * 5 + 35) { setRide(false); }
-    angler.visible = false; if (cur) cur.root.visible = false; v.set(Math.sin(rt * .021) * 11, 16 + Math.sin(rt * .03) * 5, z); pos.lerp(v, k); look.lerp(tgt.set(Math.sin(rt * .021 + .9) * 15, 11, z - 60), k); st.z = Math.min(4, Math.max(0, Math.floor((-z + 60) / LEN))); if (st.z !== frame.z) { frame.z = st.z; paint(); if (!st.ride) show(); }
+  if (st.ride) { base.visible = true; rt += dt * 17; const z = 20 - rt; if (z < -LEN * 5 + 35) { setRide(false); if (st.base) showBase(); }
+    angler.visible = false; if (cur) cur.root.visible = false; v.set(Math.sin(rt * .021) * 11, 16 + Math.sin(rt * .03) * 5, z); pos.lerp(v, k); look.lerp(tgt.set(Math.sin(rt * .021 + .9) * 15, 11, z - 60), k); st.z = Math.min(4, Math.max(0, Math.floor((-z + 60) / LEN))); if (st.z !== frame.z) { frame.z = st.z; paint(); if (!st.ride && !st.base) show(); }
+  } else if (st.base) {
+    angler.visible = false; if (cur) cur.root.visible = false; base.visible = true; idle += dt; if (!still && idle > 5) yaw += dt * .06 * Math.cos(clock.elapsedTime * .1); const a = st.pad, pt = innerWidth < innerHeight ? 1.7 : 1, s = slots[a];
+    slots.forEach((q, i) => { q.pop = Math.min(1, q.pop + dt * 2.2); q.g.scale.setScalar(Math.max(.01, ease(q.pop))); q.g.visible = !(s && (a < 3) !== (i < 3)); q.fish.forEach((f, k) => { const p = swimPose(q.swim, k, q.fish.length, t + i * 9); f.position.set(p.x, p.y, p.z); f.rotation.y = p.yaw; }); });
+    if (s) { const c = s.box.getCenter(new THREE.Vector3()), r = s.box.getSize(new THREE.Vector3()).length() / 2, A = s.g.rotation.y + (yaw + .85) * .8 + (a % 3 > 1 ? 0 : a < 3 ? -.38 : .38), e = Math.max(.05, pitch + .1); dist = r * (pt > 1 ? 2.5 : 3.1) * zoom * pt + 5; tgt.copy(c).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.g.rotation.y).add(s.g.position); tgt.y -= r * (pt > 1 ? .32 : .62) * zoom; v.set(-Math.sin(A) * Math.cos(e), Math.sin(e), -Math.cos(A) * Math.cos(e)).multiplyScalar(dist).add(tgt); v.y = Math.max(5, v.y); }
+    else { const A = -yaw - .85, e = Math.max(.12, pitch + .42); dist = (pt > 1 ? 150 : 175) * zoom * pt; tgt.set(0, pt > 1 ? -8 : -26, 78); v.set(Math.sin(A) * Math.cos(e), Math.sin(e), Math.cos(A) * Math.cos(e)).multiplyScalar(dist).add(tgt); }
+    if (pos.distanceTo(v) > 200) { pos.copy(v).add(new THREE.Vector3(0, 20, 30)); look.copy(tgt); } pos.lerp(v, k); look.lerp(tgt, k);
   } else if (cur) {
+    base.visible = false;
     cur.root.visible = true; angler.visible = true; idle += dt; if (!still && idle > 4) yaw += dt * .1 * Math.cos(clock.elapsedTime * .12);
     const pt = innerWidth < innerHeight ? 1.75 : 1; dist = R0 * 2.55 * zoom * pt + 4; tgt.set(0, cur.mid - R0 * .34 * pt, -st.z * LEN - 44); frame.z = st.z;
     v.set(Math.sin(CY) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(CY) * Math.cos(pitch) * dist).add(tgt); v.y = Math.max(1.5, v.y); v.x = Math.max(-20, Math.min(20, v.x)); cur.root.rotation.y = Math.PI - yaw;
-    const far = pos.distanceTo(v) > 260; if (far) { pos.copy(v).add(new THREE.Vector3(0, 30, 60)); look.copy(tgt); } pos.lerp(v, k); look.lerp(tgt, k);
+    const far = pos.distanceTo(v) > 140 + R0; if (far) { pos.copy(v).add(new THREE.Vector3(0, 30, 60)); look.copy(tgt); } pos.lerp(v, k); look.lerp(tgt, k);
     cur.pose(t); cur.root.position.y = cur.y0 + (R0 < 12 ? .3 : .15) * Math.sin(t * 1.6);
   }
-  W.cam.position.copy(pos); W.cam.lookAt(look); W.render(t, look, cur?.root, st.ride ? 0 : st.z); requestAnimationFrame(frame);
+  W.cam.position.copy(pos); W.cam.lookAt(look); W.render(t, look, st.base && !st.ride ? base : cur?.root, st.ride || st.base ? 0 : st.z); requestAnimationFrame(frame);
 }
-window.__s = { st, show, setRide, jump: z => { rt = 20 - z; pos.z = z; look.z = z - 60; } };
-show(); requestAnimationFrame(frame);
+window.__s = { showBase, setAll, levels, st, show, setRide, jump: z => { rt = 20 - z; pos.z = z; look.z = z - 60; } };
+showBase(); requestAnimationFrame(frame);
 </script></body></html>

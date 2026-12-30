@@ -87,6 +87,37 @@ for _, name in CREATURES do
 	end
 end
 
+-- Base, tanks and tank fish: resize, set the pivot to the design origin and store as templates.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local dataModule = ReplicatedStorage:FindFirstChild("TankData")
+if dataModule then
+	local TankData = require(dataModule)
+	local store = ReplicatedStorage:FindFirstChild("Models") or Instance.new("Folder")
+	store.Name = "Models"
+	store.Parent = ReplicatedStorage
+	local function template(info, collide)
+		local model = workspace:FindFirstChild(info.model)
+		if not model then
+			return
+		end
+		prepare(model, collide)
+		local part = fixScale(model, info.ref.mesh, info.ref.size)
+		if part then
+			local c = info.ref.center
+			model.PrimaryPart = nil
+			model.WorldPivot = CFrame.new(part.Position - Vector3.new(c[1], c[2], c[3]))
+			model.Parent = store
+		end
+	end
+	template(TankData.base, true)
+	for _, info in TankData.levels do
+		template(info, false)
+	end
+	for _, info in TankData.fish do
+		template(info, false)
+	end
+end
+
 -- Punchy lighting: neon that blooms and saturated colour. Skies per zone are in ZoneMood.
 local Lighting = game:GetService("Lighting")
 local function effect(class, props)

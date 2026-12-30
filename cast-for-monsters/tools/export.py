@@ -4,10 +4,10 @@ import io, json, os, struct, sys
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
-import creatures, zones
+import base, creatures, zones
 from pack import pack
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-ATLAS, MAXQ = 1024, 9500                       # Studio's importer caps a mesh at 20,000 triangles
+MAXQ = 9500                       # Studio's importer caps a mesh at 20,000 triangles
 
 # --- colours --------------------------------------------------------------------------------
 def ramp(st, t): n = len(st)-1; i = min(n-1, int(t*n)); f = t*n-i; return [a+(b-a)*f for a, b in zip(st[i], st[i+1])]
@@ -59,13 +59,13 @@ def glb(path, prims, png):
     with open(path, 'wb') as f: f.write(struct.pack('<4sII', b'glTF', 2, 28+len(j)+len(bin_))+struct.pack('<I4s', len(j), b'JSON')+j+struct.pack('<I4s', len(bin_), b'BIN\0')+bin_)
 
 CORNERS = {0: (1, 2), 1: (0, 2), 2: (0, 1)}
-def export(m, out, creature):
+def export(m, out, creature, textures=True, ATLAS=1024):
     Q = m.quads(True, not creature).astype(int); p, d, size, ao, col, part = Q[:, :3], Q[:, 3], Q[:, 4], Q[:, 5], Q[:, 6], Q[:, 7]; ax = d >> 1
     swap = (ax == 0) & True; ao = np.where(swap, (ao & 5) | (ao >> 3 & 1) << 1 | (ao >> 1 & 1) << 3, ao)          # corner bits -> uv order
     glow = np.array([False]+[g for _, g in m.pal[1:]])[col]; band = (np.floor((p@np.array([.9, .9, .5]))/7).astype(int) % 8)//2*2 if creature else np.zeros(len(Q), int)
     # atlas: one big tile (2x2 studs) per colour and rainbow band, neighbours in similar colours, so mipmaps stay clean.
     # Corner shading travels as vertex colour.
-    key = np.stack([col, band], 1)[~glow]; tiles, tid = np.unique(key, axis=0, return_inverse=True); tid = tid.ravel(); grid = max(8, int(np.ceil(np.sqrt(len(tiles))))); grid += grid % 2; px = ATLAS//grid; tex = stud(px)[..., None]
+    key = np.stack([col, band], 1)[~glow]; tiles, tid = np.unique(key, axis=0, return_inverse=True); tid = tid.ravel(); grid = max(8, int(np.ceil(np.sqrt(len(tiles))))); grid += grid % 2; px = ATLAS//grid//2*2; tex = stud(px)[..., None]
     pos = np.array([(i % grid, i//grid) for i in range(len(tiles))])
     def atlas(kind):
         A = np.zeros((ATLAS, ATLAS, 3), 'u1'); A[:] = mutate(kind, m.pal[tiles[-1][0]][0], .5)
@@ -82,23 +82,23 @@ def export(m, out, creature):
             V[r, :, X] += plus[:, None]; N[r, :, X] = np.where(plus, 1, -1)[:, None]
             for q, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
                 ua = np.where(X == 0, 2, 0); va = np.where(X == 1, 2, 1); V[r, q, ua] += u*s; V[r, q, va] += v*s
-                w = np.where(s == 2, 1, .5); e = 4/px; T[:, q, 0] = (UV[i, 0]+np.clip(u*w, e, 1-e))/grid; T[:, q, 1] = (UV[i, 1]+np.clip((1-v)*w, e, 1-e))/grid; K[:, q, :3] = np.where(ao[i] >> q & 1, 143, 255)[:, None]
+                w = np.where(s == 2, 1, .5); e = 4/px; T[:, q, 0] = (UV[i, 0]+np.clip(u*w, e, 1-e))*px/ATLAS; T[:, q, 1] = (UV[i, 1]+np.clip((1-v)*w, e, 1-e))*px/ATLAS; K[:, q, :3] = np.where(ao[i] >> q & 1, 143, 255)[:, None]
             ccw = plus == (X == 2); o = np.arange(n)[:, None]*4; a = ao[i]; flip = (a & 1)+(a >> 2 & 1) > (a >> 1 & 1)+(a >> 3 & 1); I = np.where(flip[:, None], [[1, 2, 3, 1, 3, 0]], [[0, 1, 2, 0, 2, 3]]); I = np.where(ccw[:, None], I, I[:, ::-1])+o
             V = ((V+m.lo)*m.size).reshape(-1, 3); lo, hi = V.min(0), V.max(0); pn = m.parts[g[0]]; k = c//MAXQ+1; name = f'{pn}_{k}' if not hx else f'{pn}_Glow_{hx}'+(f'_{k}' if k > 1 else '')
             prims.append((name, V, N.reshape(-1, 3), T.reshape(-1, 2), K.reshape(-1, 4), I.ravel(), hx)); tot += 2*n; info.append(dict(name=name, part=pn, center=[round(float(x), 4) for x in (lo+hi)/2], size=[round(float(x), 4) for x in hi-lo]))
             if hx: glows[hx] = {k: '%02X%02X%02X' % tuple(int(min(255, max(0, x))) for x in mutate(k, m.pal[g[1]][0], .5)) for k in MUTS[1:]}
     os.makedirs(out, exist_ok=True); glb(f'{out}/{m.name}.glb', prims, atlas('Normal'))
-    if creature:
+    if creature and textures:
         os.makedirs(f'{ROOT}/roblox/textures', exist_ok=True)
         for k in MUTS: open(f'{ROOT}/roblox/textures/{m.name}_{k}.png', 'wb').write(atlas(k))
     rig = {k: dict(v, pivot=[round(x*m.size, 4) for x in v['pivot']]) for k, v in m.rig.items()}
     return info, tot, len(prims), rig, glows, px
 
 def job(a):
-    kind, i = a; m = (creatures.ALL[i][2] if kind == 'c' else zones.ALL[i])()
-    info, tri, n, rig, glows, px = export(m, f"{ROOT}/roblox/{'creatures' if kind == 'c' else 'zones'}", kind == 'c')
-    os.makedirs(f'{ROOT}/viewer/data', exist_ok=True); json.dump(pack(m, m.quads(True, kind != 'c')), open(f'{ROOT}/viewer/data/{m.name}.json', 'w'), separators=(',', ':'))
-    return kind, i, m.name, rig, info, int((m.G > 0).sum()), tri, n, glows, px
+    kind, i = a; m = creatures.ALL[i][2]() if kind == 'c' else zones.ALL[i]() if kind == 'z' else base.TANKS[i]().finish() if kind == 't' else base.MINIS[i]() if kind == 'm' else base.player_base().finish()
+    out = f"{ROOT}/roblox/{dict(c='creatures', z='zones').get(kind, 'base')}"; info, tri, n, rig, glows, px = export(m, out, kind != 'z', kind in 'cm', 512 if kind == 'm' else 1024)
+    os.makedirs(f'{ROOT}/viewer/data', exist_ok=True); P = pack(m, m.quads(True, kind == 'z')); P['lo'] = [float(v) for v in m.lo]; x = {k: getattr(m, k) for k in ('panes', 'swim', 'len') if hasattr(m, k)}; P.update(x); json.dump(P, open(f'{ROOT}/viewer/data/{m.name}.json', 'w'), separators=(',', ':'))
+    return kind, i, m.name, rig, info, int((m.G > 0).sum()), tri, n, glows, px, x
 
 def lua(v, ind='\t'):
     if v is None: return 'nil'
@@ -109,12 +109,20 @@ def lua(v, ind='\t'):
     return '{ '+', '.join(f'{k} = {lua(x)}' for k, x in v.items() if x is not None)+' }'
 
 if __name__ == '__main__':
-    with Pool(4) as p: R = p.map(job, [('z', i) for i in range(5)]+[('c', i) for i in range(10)], 1)
+    with Pool(4) as p: R = p.map(job, [('z', i) for i in range(5)]+[('c', i) for i in range(10)]+[('b', 0)]+[(k, i) for k in 'tm' for i in range(10)], 1)
     L = ['-- Generated by tools/export.py. Do not edit by hand.', '-- Joints, mesh centres and sizes in file space (studs), used by CreatureAnimator.', 'return {']
-    for k, i, name, rig, info, nb, tri, n, glows, px in R:
+    for k, i, name, rig, info, nb, tri, n, glows, px, x in R:
         print(f'{name:26} {nb:6} blocks {tri:7} triangles {n:3} meshes  {px//2}px studs  one connected piece')
         if k == 'c':
             L.append(f'\t{name} = {{'); L.append(f'\t\tzone = {lua(creatures.ALL[i][0])}, rarity = {lua(creatures.ALL[i][1])},'); L.append('\t\tjoints = {')
             L += [f'\t\t\t{lua(dict(name=r, **v))},' for r, v in rig.items()]; L.append('\t\t},'); L.append('\t\tmeshes = {'); L += [f'\t\t\t{lua(q)},' for q in info]; L += ['\t\t},', '\t\tglow = {']; L += [f'\t\t\t["{h}"] = {lua(q)},' for h, q in glows.items()]; L += ['\t\t},', '\t},']
     L.append('\t_zones = {'); L += [f"\t\t{name} = {lua({k: v for k, v in next(q for q in info if q['name'] == 'Ground_1').items() if k in ('center', 'size')})}," for k, i, name, rig, info, *_ in R if k == 'z']; L.append('\t},')
     L.append('}'); open(f'{ROOT}/roblox/scripts/RigData.luau', 'w').write('\n'.join(L)+'\n')
+    big = lambda info: max(info, key=lambda q: np.prod(q['size'])*('Glow' not in q['name']))
+    ref = lambda info: dict(mesh=big(info)['name'], center=big(info)['center'], size=big(info)['size'])
+    T = ['-- Generated by tools/export.py. Do not edit by hand (costs are placeholders: change them in tools/base.py).', 'return {', '\tlevels = {']
+    for k, i, name, rig, info, nb, tri, n, glows, px, x in R:
+        if k == 't': T.append('\t\t'+lua(dict(model=name, name=base.LEVELS[i][0], cost=int(base.LEVELS[i][1]), capacity=i+3, ref=ref(info), swim=x['swim'], panes=x['panes']))+',')
+    T += ['\t},', '\tfish = {']; T += [f"\t\t{name[:-5]} = {lua(dict(model=name, length=round(x['len'], 3), ref=ref(info), glow={}))},".replace('glow = {  }', 'glow = { '+', '.join(f'["{h}"] = {lua(q)}' for h, q in glows.items())+' }') for k, i, name, rig, info, nb, tri, n, glows, px, x in R if k == 'm']
+    T += ['\t},', '\tbase = '+lua(dict(model='PlayerBase', ref=[ref(q[4]) for q in R if q[0] == 'b'][0], ground=base.GROUND))+',', '\tpads = {']+['\t\t'+lua(p)+',' for p in base.PADS]+['\t},', '}']; open(f'{ROOT}/roblox/scripts/TankData.luau', 'w').write('\n'.join(T)+'\n')
+    json.dump(dict(pads=base.PADS, ground=base.GROUND, levels=base.LEVELS), open(f'{ROOT}/viewer/data/base.json', 'w'))

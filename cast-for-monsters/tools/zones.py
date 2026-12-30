@@ -3,7 +3,7 @@ x across the lane, z from 0 (nearest the beach) to -LEN. Water line is y=0. Ever
 import random
 from vox import *
 LEN, LANE, BANK, WALL = 150, 27, 66, 70
-G5 = {'A': '25755', 'B': '65656', 'C': '34443', 'D': '65556', 'E': '74647', 'F': '74644', 'G': '34553', 'H': '55755', 'I': '72227', 'K': '55655', 'L': '44447', 'N': '57755', 'O': '75557', 'P': '75744', 'R': '65655', 'S': '34216', 'U': '55557', 'V': '55552', 'W': '55775', 'T': '72222', '1': '26227', '2': '71747', '3': '71717', '4': '55711', '5': '74717', ' ': '00000'}
+G5 = {'A': '25755', 'B': '65656', 'C': '34443', 'D': '65556', 'E': '74647', 'F': '74644', 'G': '34553', 'H': '55755', 'I': '72227', 'K': '55655', 'L': '44447', 'N': '57755', 'O': '75557', 'P': '75744', 'R': '65655', 'S': '34216', 'U': '55557', 'V': '55552', 'W': '55775', 'T': '72222', 'M': '57755', 'Y': '55222', '6': '34757', '1': '26227', '2': '71747', '3': '71717', '4': '55711', '5': '74717', ' ': '00000'}
 
 def h2(i, j, s=0): h = (np.asarray(i).astype(np.int64)*374761393+np.asarray(j).astype(np.int64)*668265263+s*987643) & 0xffffffff; h = ((h ^ (h >> 13))*1274126177) & 0xffffffff; return ((h ^ (h >> 16)) & 0xffff)/65535
 
@@ -70,7 +70,7 @@ class Zone(Vox):
             a = q*1.26+x; px, pz = x+R*.72*cos(a), z+R*.72*sin(a); L = s.r.randint(3, 7); s.bx(round(px), y+h-L-1, round(pz), 1, L, 1, s.C(lf[1]))
             if fruit: s.bx(round(px), y+h-L-3, round(pz), 2, 2, 2, s.C(fruit, True))
     def rock(s, x, y, z, cols=('#8d97b5', '#aeb8d2', '#6c7598')): r = s.r; [s.blob(x+r.uniform(-2, 2), y+r.uniform(.5, 2), z+r.uniform(-2, 2), (r.uniform(2, 3.6), r.uniform(1.6, 3.4), r.uniform(2, 3.6)), cols, 4) for _ in range(3)]
-    def lamp(s, x, y, z, glow='#ffc84a', wood='#7a4326', h=9): d = -1 if x > 0 else 1; w = s.C(wood); s.bx(x, y-1, z, 1, h+1, 1, w); s.box((min(x-.5, x-.5+d*4), y+h-1, z-.5), (max(x+.5, x+.5+d*4), y+h, z+.5), w, m=False); s.bx(x+d*3, y+h-5, z, 3, 3, 3, s.C(glow, True)); s.bx(x+d*3, y+h-2, z, 3, 1, 3, w); s.bx(x+d*3, y+h-6, z, 3, 1, 3, w)
+    def lamp(s, x, y, z, glow='#ffc84a', wood='#7a4326', h=9): d = -1 if x > 0 else 1; w = s.C(wood); s.bx(x, y-1, z, 1, h+1, 1, w); s.box((min(x-1, x-1+d*4), y+h-1, z-1), (max(x, x+d*4), y+h, z), w, m=False); s.bx(x+d*3, y+h-5, z, 3, 3, 3, s.C(glow, True)); s.bx(x+d*3, y+h-2, z, 3, 1, 3, w); s.bx(x+d*3, y+h-6, z, 3, 1, 3, w)
     def crate(s, x, y, z, k=4): a, b = s.C('#c98a45'), s.C('#8a4f22'); s.box((x-k/2, y-1, z-k/2), (x+k/2, y+k, z+k/2), lambda c: np.where(((np.abs(c.rx-x) > k/2-1).astype(int)+(np.abs(c.z-z) > k/2-1)+(np.abs(c.y-y-k/2) > k/2-1)) >= 2, b, a), m=False)
     def shop(s, x, z, a, b, sign, icon, key):
         """open-fronted stall facing the lane"""
