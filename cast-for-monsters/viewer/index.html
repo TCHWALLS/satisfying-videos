@@ -1,70 +1,34 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Cast for Monsters models</title>
-<meta name="claude:search" content="3D viewer for Cast for Monsters, a Roblox fishing game concept. Upgrade six fish tanks through ten levels, from a starter tank to a monster pond. Fly down five stud-voxel ocean zones from a sunny beach to a shipwreck graveyard, play the casting loop with training zones and rods, and inspect ten sea creatures in each size and mutation. Trending Roblox voxel stud style with black outlines and neon glow, full-screen scene, drag to orbit.">
+<meta name="claude:search" content="Playable 3D preview of Cast for Monsters, a Roblox fishing game concept in the voxel stud style. Train, cast down a ten-zone ocean lane, then reel the fish in or let it swim and risk it for a bigger one. 110 sea creatures, each with its own bite, break-off and reel-in animation, in five sizes and six looks. Includes the game screen, a Robux shop with everything under 200 Robux, a fish index, and six player plots with ten tank levels.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
-<style>
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}body{margin:0;overflow:hidden;background:#12a5cf;color:#fff;font:800 16px/1.3 Nunito,system-ui,sans-serif;color-scheme:light}
-canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-h1,h2,.zone,.inc{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;margin:0;line-height:1.05}
-h1,.who,.inc,#msg{paint-order:stroke;-webkit-text-stroke:5px #10283f;stroke-linejoin:round}
-header{position:fixed;inset:14px 16px auto;display:flex;justify-content:space-between;align-items:start;gap:12px;pointer-events:none}
-h1{font-size:clamp(24px,4vw,40px)}
-button{font:inherit;color:#10283f;background:#fff;border:0;border-bottom:4px solid #b9c9d6;border-radius:10px;min-height:44px;padding:6px 14px;cursor:pointer;pointer-events:auto}
-button:active{transform:translateY(2px)}button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
-button[aria-pressed=true]{background:#ffd21f;border-color:#c98d00}
-#ride{flex:none}
-footer{position:fixed;inset:auto 0 0;padding:0 16px 14px;display:grid;gap:10px;pointer-events:none;justify-items:center}
-.who{text-align:center}.who h2{font-size:clamp(30px,5.5vw,56px)}.who p{margin:4px 0 0;font-size:18px}.inc{color:#8dff7a;font-size:clamp(20px,3vw,30px)}
-.row{display:flex;gap:7px;max-width:100%;overflow-x:auto;padding:3px;pointer-events:auto;scrollbar-width:none}.row button{flex:none}
-.bar{display:flex;gap:7px 18px;flex-wrap:wrap;justify-content:center;max-width:100%}
-.zone{font-size:17px;font-family:"Lilita One",Nunito,sans-serif}
-#mut button::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:7px;vertical-align:-2px;background:var(--c)}
-#msg{position:fixed;inset:44% 16px auto;text-align:center;font-size:22px;pointer-events:none}
-body.riding .hide,body.riding .play,body:not(.cast) .play,body.cast .pet,body.cast .show,body.riding .show,body.base .pet,body:not(.base) .show{display:none}#lv button{min-width:44px;padding:6px 8px}
-.play{display:grid;gap:8px;justify-items:center;max-width:100%}#cast{background:#ffd21f;border-color:#c98d00;min-width:130px;font-size:20px}#train{background:#2affe0;border-color:#12a594}
-button:disabled{background:#d3dde5;color:#4d6072;cursor:default}.ups button{display:grid;text-align:left;line-height:1.15;padding:6px 11px}.ups small{font-size:13px;font-weight:700}
-#bar{position:relative;width:min(340px,86vw);height:26px;border:3px solid #10283f;border-radius:8px}#needle{position:absolute;top:-8px;bottom:-8px;width:6px;margin-left:-3px;background:#fff;border:2px solid #10283f;border-radius:4px}
-.lbl{flex:none;align-self:center;white-space:nowrap;font-size:15px;paint-order:stroke;-webkit-text-stroke:4px #10283f}.sub{flex:none;display:flex;gap:7px}.pop{position:fixed;font:400 26px "Lilita One",sans-serif;color:#8dff7a;paint-order:stroke;-webkit-text-stroke:5px #10283f;pointer-events:none;translate:-50% -50%;animation:up .7s ease-out forwards}@keyframes up{to{transform:translateY(-70px);opacity:0}}
-@media(max-width:640px){.ups{display:grid;grid-template-columns:1fr 1fr;width:100%}.ups button{padding:3px 11px}button{padding:5px 11px;font-size:15px}footer{gap:6px;padding:0 8px 10px}}
-@media(max-height:560px){.who h2{font-size:26px}.who p{display:none}}
-</style></head><body>
+<link rel="stylesheet" href="./ui.css"></head><body class="play">
 <canvas id="c" aria-label="3D scene. Drag to look around, scroll or pinch to zoom."></canvas>
-<header><h1>Cast for Monsters</h1><button id="ride" aria-pressed="false">Fly the lane</button></header>
-<p id="msg" role="status">Loading the plots…</p>
-<footer>
-<div class="who hide"><h2 id="name"></h2><div class="inc" id="inc"></div><p id="info"></p></div>
-<div class="bar hide pet"><div class="row" id="tier"></div><div class="row" id="size"></div><div class="row" id="mut"></div></div>
-<div class="bar show"><div class="row" id="pads"></div><div class="row" id="lv"></div><div class="row"><span id="view" class="sub"></span><span id="sets" class="sub"></span></div></div>
-<div class="play" id="play"><div id="bar" hidden><i id="needle"></i></div>
-<div class="row"><button id="train">Tap to train</button><button id="cast">Cast</button></div>
-<div class="row ups"><button id="up-gym"></button><button id="up-rod"></button><button id="up-tank"></button><button id="up-reb"></button></div>
-<div class="row"><span class="lbl">Skip ahead</span><span id="skip" class="sub"></span></div></div>
-<div class="row" id="zones"></div>
-</footer>
+<p id="msg" class="f o" role="status">Loading the beach</p>
+<div class="hud" id="hud"></div>
+<div class="hud" id="zoo"><div class="who"><h2 class="o" id="name"></h2><div class="f o val" id="inc"></div><p class="o" id="info"></p>
+<div class="row" style="flex-wrap:wrap;justify-content:center"><span class="row" id="acts" style="padding:0"></span><select id="size" aria-label="Size"></select><select id="mut" aria-label="Mutation"></select></div>
+<div class="row" id="cre"></div><div class="row" id="zones"></div></div></div>
+<div class="hud" id="base"><div class="who"><h2 class="o" id="bname"></h2><div class="f o val" id="binc"></div><p class="o" id="binfo"></p>
+<div class="row" id="pads"></div><div class="row" id="lv"></div><div class="row"><span id="view" class="row" style="padding:0"></span><span id="sets" class="row" style="padding:0"></span></div></div></div>
+<header><h1 class="o">Cast for Monsters</h1><nav class="modes" id="modes"></nav></header>
 <script type="module">
 import { THREE, build } from './brick.js';
 import { world, ZONES, LEN } from './world.js';
 import { tank, swimPose } from './base.js';
-import { game, short } from './cast.js';
+import { game, short, catchScale, MUTNAME } from './cast.js';
+import { readRoster, sampleMoves, runTime, placeCreature } from './bite.js';
+import { icons, face, RARCOL } from './ui.js';
 import { trainer } from './trainer.js';
 const $ = i => document.getElementById(i), msg = $('msg');
-const FILES = ['Zone1_Shallows', 'Zone2_CoralReef', 'Zone3_KelpForest', 'Zone4_DeepBlue', 'Zone5_ShipwreckGraveyard'];
-const PETS = [ // [file, name, rarity, base $/s] common then headliner, per zone
-  [['Shrimp', 'Shrimp', 'Common', 1], ['BuffCrab', 'Buff Crab', 'Legendary', 300]],
-  [['Clownfish', 'Clownfish', 'Common', 25], ['Hammerhead', 'Hammerhead', 'Legendary', 7500]],
-  [['KelpBass', 'Kelp Bass', 'Common', 625], ['KelpDragon', 'Kelp Dragon', 'Secret', 1562500]],
-  [['Tuna', 'Tuna', 'Common', 15625], ['Megalodon', 'Megalodon', 'Secret', 39062500]],
-  [['RustyPiranha', 'Rusty Piranha', 'Common', 781250], ['GhostKraken', 'Ghost Kraken', 'Legendary', 117187500]]];
-const SIZES = [['Normal', 1, 1], ['Big', 2, 1.35], ['Huge', 5, 1.8], ['Massive', 15, 2.5], ['Colossal', 50, 3.6]];
-const MUTS = [['None', 1, '#cfd8e0'], ['Golden', 2, '#ffc928'], ['Neon', 4, '#ff4fd8'], ['Frozen', 8, '#8fd6ff'], ['Radioactive', 20, '#84e816'], ['Prismatic', 100, 'linear-gradient(120deg,#ff5f6d,#ffd21f,#4affa0,#4aa8ff,#c05cff)']];
+const FILES = ['Shallows', 'CoralReef', 'KelpForest', 'DeepBlue', 'ShipwreckGraveyard', 'FrozenSea', 'ToxicTide', 'LavaOcean', 'SunkenAtlantis', 'SpaceTide'].map((n, i) => `Zone${i + 1}_${n}`);
 const LV = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const st = { z: 0, tier: 1, size: 0, mut: 0, ride: false, base: true, pad: -1, view: 0 };
-const money = n => { const u = ['', 'K', 'M', 'B', 'T']; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return '$' + (n >= 100 || n % 1 === 0 ? Math.round(n) : n.toFixed(1)) + u[i] + '/s'; };
+const st = { z: 0, c: 9, size: 0, mut: 0, ride: false, mode: 'play', pad: -1, view: 0 };
 let W; try { W = world($('c')); } catch (e) { msg.textContent = 'This viewer needs WebGL, which is turned off in this browser.'; throw e; }
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const get = async f => { const r = await fetch(`./data/${f}.json`); if (!r.ok) throw new Error(f); return r.json(); };
+const lists = Promise.all(['roster', 'catch', 'shop', 'icons'].map(get)).then(([R, C, S, I]) => { readRoster(R); R.zones.forEach(L => L.forEach((c, i) => c.col = i)); icons(I); return { R, C, S }; }); let L0;
 const zp = [], loadZone = i => zp[i] ||= get(FILES[i]).then(d => W.addZone(i, d));
 
 // a Roblox-sized angler on a raft, for scale
@@ -74,57 +38,61 @@ const angler = new THREE.Group(); { const b = (x, y, z, w, h, d, c) => { const m
   const r = b(1.5, 6.3, 3, .16, 6, .16, '#5a3014'); r.rotation.x = .75; } W.scene.add(angler);
 
 // ---- player base: six tanks, ten levels ----
-const base = new THREE.Group(), slots = [], protos = {}, MINI = PETS.flat().map(p => p[0]); let BD, MOVES, CD, baseReady; W.scene.add(base); base.visible = false; const offers = [], levels = [1, 3, 5, 7, 9, 10];
-const proto = n => protos[n] ||= get(n).then(d => { const b = d.panes ? tank(d) : build(d); return { root: b.root, tip: d.tip, swim: d.swim, len: d.len, box: b.box }; });
+const base = new THREE.Group(), slots = [], protos = {}; let BD, MOVES, CD, baseReady; W.scene.add(base); base.visible = false; const offers = [], levels = [1, 3, 5, 7, 9, 10];
+const proto = (n, mut = 0) => protos[n + mut] ||= get(n).then(d => { const b = d.panes ? tank(d) : build(d); if (mut) b.paint(MUTNAME[mut]); return { root: b.root, tip: d.tip, swim: d.swim, len: d.len, box: b.box }; });
 const gymAt = [], pops = []; async function setGym(i, lv, pop, rod = lv) {
   gymAt[i] = lv; const b = await proto('Gym' + lv); if (gymAt[i] !== lv) return; const p = BD.pads[i], g = b.root.clone(); if (p.gym) p.g.remove(p.gym); p.gym = g; p.g.add(g); if (pop && !still) pops.push({ g, t: 0 }); if (!p.trainer) { p.trainer = trainer(proto, MOVES, p.colour); p.g.add(p.trainer.T); } p.trainer.set(lv, rod).then(() => still && p.trainer.update(.3));
 }
-const tankAt = []; async function setTank(i, lv, pop) {
-  tankAt[i] = lv;
-  const [T, ...F] = await Promise.all([proto('Tank' + lv), ...MINI.map(m => proto(m + '_Mini'))]); if (tankAt[i] !== lv) return; const p = BD.pads[i], g = new THREE.Group(), n = lv + 2; g.add(T.root.clone());
-  const fish = Array.from({ length: n }, (_, k) => { const m = F[(k * 3 + i * 2) % 10], f = m.root.clone(); f.scale.setScalar(T.swim.fish / m.len); f.traverse(o => { o.castShadow = false; o.receiveShadow = false; }); g.add(f); return f; });
+const tankAt = [], tankTok = []; async function setTank(i, lv, pop, list) {
+  tankAt[i] = lv; const tk = tankTok[i] = (tankTok[i] || 0) + 1, all = L0.R.creatures; list ||= Array.from({ length: lv + 2 }, (_, k) => [all[(k * 37 + i * 23 + lv * 7) % Math.min(110, lv * 11)].file, 0]);
+  const [T, ...F] = await Promise.all([proto('Tank' + lv), ...list.map(([m, q]) => proto(m + '_Mini', q))]); if (tankTok[i] !== tk) return; const p = BD.pads[i], g = new THREE.Group(), tight = Math.min(1, (lv + 2) / F.length); g.add(T.root.clone());
+  const fish = F.map(m => { const f = m.root.clone(); f.scale.setScalar(T.swim.fish * tight / m.len); f.traverse(o => { o.castShadow = false; o.receiveShadow = false; }); g.add(f); return f; });
   g.position.set(p.x, BD.ground, p.z); g.rotation.y = p.yaw * Math.PI / 180; if (slots[i]) base.remove(slots[i].g); base.add(g); slots[i] = { g, fish, swim: T.swim, box: T.box, pop: pop && !still ? 0 : 1 };
 }
 const ease = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
-let play; async function showCast() {
-  st.base = true; st.pad = -1; showBase(); st.base = false; st.cast = true; document.body.classList.remove('base'); document.body.classList.add('cast'); paint(); $('name').textContent = 'Loading'; $('inc').textContent = $('info').textContent = '';
-  try { await baseReady; if (!play) { const D = CD; play = game({ W, base, proto, D, MOVES, pads: BD.pads, ground: BD.ground, yard: BD.yard, setTank, setGym, PETS, $, still }); btns('skip', D.stages.map(q => q.minutes ? q.minutes < 60 ? q.minutes + ' min' : q.minutes / 60 + ' h' : 'New player'), i => play.load(D.stages[i])); play.load(D.stages[0]); } } catch { msg.textContent = 'Casting did not load. Reload the page to try again.'; return; }
-  if (!st.cast) return; setTank(2, play.G.tank); setGym(2, play.G.gym, false, play.G.rod); play.enter(); ZONES.forEach((_, i) => loadZone(i).catch(() => {}));
+let play; const SLOTP = 2;
+async function showPlay() {
+  try { await loadBase(); if (!play) { play = game({ W, base, creature, proto, D: CD, C: L0.C, S: L0.S, roster: L0.R, MOVES, pads: BD.pads, ground: BD.ground, setTank, setGym, root: $('hud'), still }); window.play = play; $('skip').append(...CD.stages.map((q, i) => new Option(q.minutes ? q.minutes < 60 ? q.minutes + ' minutes in' : q.minutes / 60 + ' hours in' : 'New player', i))); $('skip').onchange = e => play.load(CD.stages[e.target.value]); play.load(CD.stages[0]); } }
+  catch (e) { console.error(e); msg.textContent = 'The game did not load. Reload the page to try again.'; return; }
+  if (st.mode !== 'play') return; msg.textContent = ''; play.enter(); const G = play.G; G.on = true; setGym(SLOTP, G.gym, false, G.rod); play.show(); FILES.forEach((_, i) => loadZone(i).catch(() => {}));
 }
-function leaveCast() { if (!st.cast) return; st.cast = false; document.body.classList.remove('cast'); play?.leave(); if (BD?.pads[2].trainer) BD.pads[2].trainer.T.visible = true; setTank(2, levels[2]); setGym(2, levels[2]); }
+function leavePlay() { if (!play?.G.on) return; play.G.on = false; play.leave(); if (BD.pads[SLOTP].trainer) BD.pads[SLOTP].trainer.T.visible = true; setTank(SLOTP, levels[SLOTP]); setGym(SLOTP, levels[SLOTP]); }
+const loadBase = () => baseReady ||= Promise.all([lists.then(l => L0 = l), get('base').then(d => BD = d), get('moves').then(d => MOVES = d), get('cast').then(d => CD = d), get('base').then(d => Promise.all(d.hub.map(h => proto(h).then(b => base.add(b.root))))), loadZone(0)]).then(async () => { await Promise.all(BD.pads.map(async p => { const g = (await proto(p.stand)).root.clone(); g.position.set(p.x, BD.ground, p.z); g.rotation.y = p.yaw * Math.PI / 180; base.add(g); p.g = g; })); const m = await proto('KelpDragon_Mini', 1), k = 11 / (m.box.max.z - m.box.min.z), r = BD.yard.item; for (const p of BD.pads) { const o = m.root.clone(); o.scale.setScalar(k); o.position.set(r[0], r[1] - m.box.min.y * k + .4, r[2]); p.g.add(o); offers.push(o); } }).then(() => Promise.all(levels.map((l, k) => Promise.all([setTank(k, l), setGym(k, l)]))));
 function showBase() {
-  st.base = true; document.body.classList.add('base'); paint(); const i = st.pad, L = levels[i];
-  baseReady ||= Promise.all([get('base').then(d => BD = d), get('moves').then(d => MOVES = d), get('cast').then(d => CD = d), get('base').then(d => Promise.all(d.hub.map(h => proto(h).then(b => base.add(b.root))))), loadZone(0)]).then(async () => { await Promise.all(BD.pads.map(async p => { const g = (await proto(p.stand)).root.clone(); g.position.set(p.x, BD.ground, p.z); g.rotation.y = p.yaw * Math.PI / 180; base.add(g); p.g = g; })); const m = build(await get('KelpDragon_Mini')), k = 11 / (m.box.max.z - m.box.min.z), r = BD.yard.item; m.paint('Golden'); for (const p of BD.pads) { const o = m.root.clone(); o.scale.setScalar(k); o.position.set(r[0], r[1] - m.box.min.y * k + .4, r[2]); p.g.add(o); offers.push(o); } }).then(() => Promise.all(levels.map((l, k) => Promise.all([setTank(k, l), setGym(k, l)]))));
-  baseReady.then(() => { msg.textContent = ''; if (i >= 0 && st.base && st.view) { const N = CD.gyms; $('name').textContent = N[L - 1][0]; $('inc').textContent = `+${short(N[L - 1][1])} power/s`; $('info').textContent = `${MOVES[L - 1].does}. Level ${L} of 10` + (L < 10 ? `, next $${short(N[L][2])}` : ''); } else if (i >= 0 && st.base) { const N = BD.levels; $('name').textContent = N[L - 1][0]; $('info').textContent = `Player ${i + 1}, level ${L} of 10` + (L < 10 ? `. Next: ${N[L][0]} for ${'$' + short(N[L][1])}` : '. Max level'); } }, () => { msg.textContent = 'The base did not load. Reload the page to try again.'; });
-  $('inc').textContent = `Holds ${i < 0 ? levels.reduce((a, b) => a + b + 2, 0) : L + 2} fish`; if (i < 0) { $('name').textContent = 'Player plots'; $('info').textContent = 'Six players, each with a tank, shop and training zone'; }
+  paint(); const i = st.pad, L = levels[i]; $('binc').textContent = `Holds ${i < 0 ? levels.reduce((a, b) => a + b + 2, 0) : L + 2} fish`; if (i < 0) { $('bname').textContent = 'Player plots'; $('binfo').textContent = 'Six players, each with a tank, shop and training zone'; }
+  loadBase().then(() => { if (st.mode !== 'plots') return; msg.textContent = ''; if (i >= 0 && st.view) { const N = CD.gyms; $('bname').textContent = N[L - 1][0]; $('binc').textContent = `+${short(N[L - 1][1])} Power a second`; $('binfo').textContent = `${MOVES[L - 1].does}. Level ${L} of 10` + (L < 10 ? `, next $${short(N[L][2])}` : ''); } else if (i >= 0) { const N = BD.levels; $('bname').textContent = N[L - 1][0]; $('binfo').textContent = `Player ${i + 1}, level ${L} of 10` + (L < 10 ? `. Next: ${N[L][0]} for $${short(N[L][1])}` : '. Max level'); } }, () => { msg.textContent = 'The plots did not load. Reload the page to try again.'; });
 }
-const setAll = f => { levels.forEach((_, i) => { levels[i] = f(i); if (baseReady) baseReady.then(() => { setTank(i, levels[i], true); setGym(i, levels[i], true); }); }); st.pad = -1; showBase(); };
-const pets = {}; let cur = null, tok = 0, yaw = -.85, pitch = .16, zoom = 1, dist = 30, tgt = new THREE.Vector3(0, 6, -22), pos = new THREE.Vector3(0, 16, 60), R0 = 10, idle = 0;
+const setAll = f => { levels.forEach((_, i) => { levels[i] = f(i); loadBase().then(() => { setTank(i, levels[i], true); setGym(i, levels[i], true); }); }); st.pad = -1; showBase(); };
+const made = {}, keep = [], creature = f => { const i = keep.indexOf(f); if (i >= 0) keep.splice(i, 1); keep.push(f); while (keep.length > 8) { const o = keep.shift(); made[o].then(m => { m.root.removeFromParent(); m.root.traverse(q => q.geometry?.dispose()); }); delete made[o]; } return made[f] ||= get(f).then(d => { const b = build(d); b.stand = d.rig.some(r => /^(Leg|Arm0|A0|Hind)/.test(r.name)); return b; }); };
+let cur = null, tok = 0, act = null, yaw = -.85, pitch = .16, zoom = 1, dist = 30, tgt = new THREE.Vector3(0, 6, -22), pos = new THREE.Vector3(0, 16, 60), R0 = 10, idle = 0, aclock = 0; const smp = [], hookP = new THREE.Vector3(), handP = new THREE.Vector3();
 async function show() {
-  const t = ++tok, [f, name, rar, base] = PETS[st.z][st.tier], S = SIZES[st.size], M = MUTS[st.mut]; paint();
-  $('name').textContent = (st.size ? S[0] + ' ' : '') + (st.mut ? M[0] + ' ' : '') + name; $('inc').textContent = money(base * S[1] * M[1]);
-  try { await loadZone(st.z); pets[f] ||= build(await get(f)); } catch { msg.textContent = 'A model did not load. Reload the page to try again.'; return; }
-  if (t !== tok) return; msg.textContent = '';
-  const p = pets[f]; if (cur && cur !== p) W.scene.remove(cur.root); cur = p; W.scene.add(p.root); if (p.mut !== M[0]) { p.paint(M[0]); p.mut = M[0]; }
-  $('info').textContent = `${rar} in ${ZONES[st.z].name} · ${p.n.toLocaleString('en-US')} blocks`;
-  const s = S[2], sz = p.box.getSize(new THREE.Vector3()); p.root.scale.setScalar(s); R0 = sz.length() / 2 * s;
-  const stand = ['BuffCrab', 'GhostKraken', 'KelpDragon'].includes(f); p.y0 = -p.box.min.y * s + (stand ? -.5 : 1.2 + R0 * .12); p.root.position.set(0, p.y0, -st.z * LEN - 44);
-  p.mid = p.y0 + (p.box.min.y + sz.y / 2) * s; angler.position.set(-(sz.x / 2 * s + 6), .15, -st.z * LEN - 44 + Math.min(12, sz.z * .2 * s)); angler.rotation.y = 2.2; angler.visible = true;
+  const t = ++tok; endAct(); L0 ||= await lists; if (t !== tok || st.mode !== 'creatures') return; const c = L0.R.zones[st.z][st.c], C = L0.C, S = C.size[st.size], M = C.mutation[st.mut], r = C.rarity[c.rarity - 1]; paint();
+  $('name').textContent = (st.size ? S.name + ' ' : '') + (st.mut ? M.name + ' ' : '') + c.name; $('inc').textContent = `$${short(25 ** st.z * r.income * S.income * M.income)} a second`; $('info').textContent = `${r.name} in ${ZONES[st.z].name}`;
+  let p; try { [p] = await Promise.all([creature(c.file), loadZone(st.z)]); } catch { msg.textContent = 'A model did not load. Reload the page to try again.'; return; }
+  if (t !== tok || st.mode !== 'creatures') return; msg.textContent = '';
+  if (cur && cur !== p) W.scene.remove(cur.root); cur = p; p.c = c; W.scene.add(p.root); p.paint(M.name); $('info').textContent = `${r.name} in ${ZONES[st.z].name}, ${p.n.toLocaleString('en-US')} blocks`;
+  const s = S.scale, sz = p.box.getSize(new THREE.Vector3()); p.s = s; p.root.scale.setScalar(s); R0 = sz.length() / 2 * s; p.y0 = -p.box.min.y * s + (p.stand ? -.5 : 1.2 + R0 * .12); p.root.position.set(0, p.y0, -st.z * LEN - 44);
+  p.mid = p.y0 + (p.box.min.y + sz.y / 2) * s; angler.position.set(-(sz.x / 2 * s + 6), .15, -st.z * LEN - 44 + Math.min(12, sz.z * .2 * s)); angler.rotation.y = 2.2;
   for (const i of [st.z + 1, st.z - 1]) if (ZONES[i]) loadZone(i).catch(() => {});
 }
-const btns = (id, L, cb) => $(id).append(...L.map((l, i) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => cb(i); return b; }));
-btns('zones', ['Player plots', 'Casting', ...ZONES.map(z => z.name)], i => { setRide(false); zoom = 1; if (i === 1) return st.cast || showCast(); leaveCast(); if (!i) return showBase(); st.base = false; document.body.classList.remove('base'); st.z = i - 2; show(); });
-btns('pads', ['All', 1, 2, 3, 4, 5, 6].map((v, i) => i ? 'Player ' + v : v), i => { st.pad = i - 1; zoom = 1; yaw = -.85; pitch = .16; showBase(); }); btns('lv', LV.map(v => 'Lv ' + v), i => { if (st.pad < 0 ) st.pad = 0; levels[st.pad] = i + 1; baseReady.then(() => { setTank(st.pad, i + 1, true); setGym(st.pad, i + 1, true); }); showBase(); }); btns('sets', ['All new', 'Mixed', 'All maxed'], i => setAll(k => [1, [1, 3, 5, 7, 9, 10][k], 10][i])); btns('view', ['Tank', 'Training zone'], i => { st.view = i; if (st.pad < 0) st.pad = 0; zoom = 1; yaw = -.85; pitch = .16; showBase(); }); [...$('zones').children].forEach(b => b.className = 'zone');
-btns('tier', ['Common', 'Headliner'], i => { st.tier = i; zoom = 1; show(); }); btns('size', SIZES.map(s => s[0]), i => { st.size = i; show(); }); btns('mut', MUTS.map(m => m[0]), i => { st.mut = i; show(); });
-[...$('mut').children].forEach((b, i) => b.style.setProperty('--c', MUTS[i][2]));
-function paint() { for (const [id, v] of [['zones', st.cast ? 1 : st.base ? 0 : st.z + 2], ['pads', st.pad + 1], ['view', st.pad < 0 ? -1 : st.view], ['lv', st.pad < 0 ? -1 : levels[st.pad] - 1], ['tier', st.tier], ['size', st.size], ['mut', st.mut]]) [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === v)); }
+function perform(k) { if (!cur) return; act = { k, t: 0 }; const u = Math.max(...cur.c.box.slice(3)) * cur.s; hookP.set(0, 0, -st.z * LEN - 82); document.body.classList.add('acting'); handP.set(0, .5, hookP.z + u * (k === 'land' ? 2.4 : 1)); }
+const endAct = () => { act = null; document.body.classList.remove('acting'); if (cur) cur.root.scale.setScalar(cur.s); };
+const btns = (id, L, cb) => $(id).append(...L.map((l, i) => { const b = document.createElement('button'); b.className = 'b' + (id === 'acts' ? ' green' : ' grey'); b.textContent = l; b.onclick = () => cb(i); return b; }));
+const MODES = ['Play', 'Creatures', 'Plots', 'Fly'];
+function mode(m) { msg.textContent = m === 'play' && !play ? 'Loading the beach' : ''; setRide(false); if (m !== 'play') leavePlay(); st.mode = m; endAct(); zoom = 1; yaw = -.85; pitch = .16; document.body.classList.remove('play', 'creatures', 'plots'); document.body.classList.add(m); if (cur && m !== 'creatures') cur.root.visible = false; paint(); m === 'play' ? showPlay() : m === 'plots' ? showBase() : show(); }
+btns('modes', MODES, i => { if (i === 3) { const on = !st.ride; leavePlay(); if (on) { if (st.mode === 'play') st.back = true; setRide(true); } else stopRide(); } else mode(MODES[i].toLowerCase()); });
+const stopRide = () => { setRide(false); mode(st.mode); };
+btns('zones', ZONES.map(z => z.name), i => { st.z = i; zoom = 1; faces(); show(); }); btns('acts', ['Bite', 'Break off', 'Reel in'], i => perform(['bite', 'escape', 'land'][i]));
+const faces = () => lists.then(({ R }) => { $('cre').replaceChildren(...R.zones[st.z].map((c, i) => { const b = document.createElement('button'); b.className = 'b'; b.style.setProperty('--k', RARCOL[c.rarity - 1]); b.innerHTML = face(c); b.title = c.name; b.setAttribute('aria-label', c.name); b.onclick = () => { st.c = i; zoom = 1; show(); }; return b; })); paint(); }); faces();
+btns('pads', ['All', 1, 2, 3, 4, 5, 6].map((v, i) => i ? 'Player ' + v : v), i => { st.pad = i - 1; zoom = 1; yaw = -.85; pitch = .16; showBase(); }); btns('lv', LV.map(v => 'Lv ' + v), i => { if (st.pad < 0 ) st.pad = 0; levels[st.pad] = i + 1; baseReady.then(() => { setTank(st.pad, i + 1, true); setGym(st.pad, i + 1, true); }); showBase(); }); btns('sets', ['All new', 'Mixed', 'All maxed'], i => setAll(k => [1, [1, 3, 5, 7, 9, 10][k], 10][i])); btns('view', ['Tank', 'Training zone'], i => { st.view = i; if (st.pad < 0) st.pad = 0; zoom = 1; yaw = -.85; pitch = .16; showBase(); });
+lists.then(({ C }) => { for (const [id, L] of [['size', C.size.map((s, i) => i ? s.name : 'Normal size')], ['mut', C.mutation.map((m, i) => i ? m.name : 'Plain')]]) { $(id).append(...L.map((l, i) => new Option(l, i))); $(id).onchange = e => { st[id] = +e.target.value; show(); }; } paint(); });
+function paint() { for (const [id, v] of [['modes', st.ride ? 3 : ['play', 'creatures', 'plots'].indexOf(st.mode)], ['zones', st.z], ['cre', st.c], ['pads', st.pad + 1], ['view', st.pad < 0 ? -1 : st.view], ['lv', st.pad < 0 ? -1 : levels[st.pad] - 1]]) [...$(id).children].forEach((b, i) => { const on = i === v; b.setAttribute('aria-pressed', on); if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - b.parentNode.clientWidth / 2 + b.offsetWidth / 2; }); }
 let rt = 0;
 function animSlots(dt, t, s) { slots.forEach((q, i) => { q.pop = Math.min(1, q.pop + dt * 2.2); q.g.scale.setScalar(Math.max(.01, ease(q.pop))); q.g.visible = !s || q === s || Math.hypot(v.x - q.g.position.x, v.z - q.g.position.z) > 50; q.fish.forEach((f, k) => { const p = swimPose(q.swim, k, q.fish.length, t + i * 9); f.position.set(p.x, p.y, p.z); f.rotation.y = p.yaw; }); });
   offers.forEach(o => o.rotation.y = t * .6); for (const q of pops) { q.t = Math.min(1, q.t + dt * 2.2); q.g.scale.set(1, Math.max(.01, ease(q.t)), 1); } while (pops[0]?.t >= 1) pops.shift(); }
-function setRide(on) { st.ride = on; document.body.classList.toggle('riding', on); $('ride').textContent = on ? 'Stop' : 'Fly the lane'; $('ride').setAttribute('aria-pressed', on); if (on) { rt = 0; ZONES.forEach((_, i) => loadZone(i).catch(() => {})); } }
-$('ride').onclick = () => { leaveCast(); setRide(!st.ride); if (!st.ride) st.base ? showBase() : show(); };
+function setRide(on) { st.ride = on; document.body.classList.toggle('riding', on); paint(); if (on) { rt = 0; frame.z = -1; loadBase(); FILES.forEach((_, i) => loadZone(i).catch(() => {})); } }
 const P = new Map(); let pinch = 0; const c = $('c');
-c.onpointerdown = e => { P.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); idle = 0; if (st.cast) play?.tap(e.clientX, e.clientY); };
+c.onpointerdown = e => { P.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); idle = 0; if (st.mode === 'play' && !st.ride) play?.tap(e.clientX, e.clientY); };
 c.onpointermove = e => { const o = P.get(e.pointerId); if (!o) return; idle = 0;
   if (P.size === 1) { yaw += (e.clientX - o[0]) * .006; pitch = Math.min(1.1, Math.max(-.02, pitch + (e.clientY - o[1]) * .005)); }
   P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = Math.min(2.2, Math.max(.45, zoom * pinch / d)); pinch = d; } };
@@ -132,13 +100,14 @@ c.onpointerup = c.onpointercancel = e => { P.delete(e.pointerId); pinch = 0; };
 c.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(2.2, Math.max(.45, zoom * Math.exp(e.deltaY * .001))); }, { passive: false });
 const size = () => { const w = innerWidth, h = innerHeight; W.size(w, h, Math.min(devicePixelRatio, 1.75)); }; addEventListener('resize', size); size();
 const CY = .3, v = new THREE.Vector3(), look = new THREE.Vector3(0, 6, -22), clock = new THREE.Clock();
-function frame() {
-  const dt = Math.min(.05, clock.getDelta()), t = still ? 0 : clock.elapsedTime, k = 1 - Math.exp(-dt * 3.2);
-  if (st.ride) { base.visible = true; rt += dt * 17; const z = 20 - rt; if (z < -LEN * 5 + 35) { setRide(false); if (st.base) showBase(); }
-    angler.visible = false; if (cur) cur.root.visible = false; v.set(Math.sin(rt * .021) * 11, 16 + Math.sin(rt * .03) * 5, z); pos.lerp(v, k); look.lerp(tgt.set(Math.sin(rt * .021 + .9) * 15, 11, z - 60), k); st.z = Math.min(4, Math.max(0, Math.floor((-z + 60) / LEN))); if (st.z !== frame.z) { frame.z = st.z; paint(); if (!st.ride && !st.base) show(); }
-  } else if (st.cast) {
-    angler.visible = false; if (cur) cur.root.visible = false; animSlots(dt, t, null); if (play && BD) play.frame(dt, t, pos, look);
-  } else if (st.base) {
+let skip = 0, held = false; function frame() { if (held) return void requestAnimationFrame(frame); tick(Math.min(.05, clock.getDelta())); draw(); requestAnimationFrame(frame); }
+function tick(dt) {
+  const t = still ? 0 : clock.elapsedTime + skip, k = 1 - Math.exp(-dt * 3.2);
+  if (st.ride) { base.visible = true; rt += dt * 22; const z = 20 - rt; if (z < -LEN * 10 + 35) stopRide();
+    angler.visible = false; if (cur) cur.root.visible = false; v.set(Math.sin(rt * .021) * 11, 16 + Math.sin(rt * .03) * 5, z); pos.lerp(v, k); look.lerp(tgt.set(Math.sin(rt * .021 + .9) * 15, 11, z - 60), k); 
+  } else if (st.mode === 'play') {
+    angler.visible = false; if (cur) cur.root.visible = false; animSlots(dt, t, null); if (play?.G.on) play.frame(dt, t, pos, look);
+  } else if (st.mode === 'plots') {
     angler.visible = false; if (cur) cur.root.visible = false; base.visible = true; idle += dt; if (!still && idle > 5) yaw += dt * .06 * Math.cos(clock.elapsedTime * .1); const a = st.pad, pt = innerWidth < innerHeight ? 1.7 : 1, s = slots[a];
     animSlots(dt, t, st.view ? null : s); if (!still) BD?.pads.forEach(p => p.trainer?.update(dt));
     if (s && st.view) { const r = s.g.rotation.y, B = r + (yaw + .85) - MOVES[levels[a] - 1].view * Math.PI / 180, e = Math.max(.05, pitch + .12), big = levels[a] > 5 ? 1.18 : 1; dist = 42 * zoom * big * (pt > 1 ? 1.4 : 1); tgt.set(-20, pt > 1 ? -1 : -6 * zoom * big, -17).applyAxisAngle(new THREE.Vector3(0, 1, 0), r).add(s.g.position); v.set(-Math.sin(B) * Math.cos(e), Math.sin(e), -Math.cos(B) * Math.cos(e)).multiplyScalar(dist).add(tgt); }
@@ -146,15 +115,17 @@ function frame() {
     else { const A = -yaw - .85, e = Math.min(1.45, Math.max(.12, pitch + .68)); dist = (pt > 1 ? 255 : 330) * zoom * pt; tgt.set(0, 0, 105).add(new THREE.Vector3(Math.sin(A), 0, Math.cos(A)).multiplyScalar(pt > 1 ? 35 : 72)); v.set(Math.sin(A) * Math.cos(e), Math.sin(e), Math.cos(A) * Math.cos(e)).multiplyScalar(dist).add(tgt); }
     if (pos.distanceTo(v) > 400) { pos.copy(v).add(new THREE.Vector3(0, 20, 30)); look.copy(tgt); } pos.lerp(v, k); look.lerp(tgt, k);
   } else if (cur) {
-    base.visible = false;
-    cur.root.visible = true; angler.visible = true; idle += dt; if (!still && idle > 4) yaw += dt * .1 * Math.cos(clock.elapsedTime * .12);
-    const pt = innerWidth < innerHeight ? 1.75 : 1; dist = R0 * 2.55 * zoom * pt + 4; tgt.set(0, cur.mid - R0 * .34 * pt, -st.z * LEN - 44); frame.z = st.z;
-    v.set(Math.sin(CY) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(CY) * Math.cos(pitch) * dist).add(tgt); v.y = Math.max(1.5, v.y); v.x = Math.max(-20, Math.min(20, v.x)); cur.root.rotation.y = Math.PI - yaw;
+    base.visible = false; cur.root.visible = true; angler.visible = !act; idle += dt; if (!still && idle > 4) yaw += dt * .1 * Math.cos(clock.elapsedTime * .12);
+    const pt = innerWidth < innerHeight ? 1.75 : 1; dist = R0 * 2.55 * zoom * pt + 4; tgt.set(0, cur.mid - R0 * .3 * pt, -st.z * LEN - 44); frame.z = st.z;
+    v.set(Math.sin(CY) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(CY) * Math.cos(pitch) * dist).add(tgt); v.y = Math.max(1.5, v.y); v.x = Math.max(-20, Math.min(20, v.x)); cur.root.rotation.set(0, Math.PI - yaw, 0);
+    if (act) { const c = cur.c, run = c.moves[act.k], T = runTime(run); act.t += dt; const q = sampleMoves(L0.R.beats, run, Math.min(act.t, T), smp), u = Math.max(...c.box.slice(3)) * cur.s, p = q[9]; aclock += dt * (.6 + .4 * q[7]); placeCreature(cur.root, cur.box, q, hookP, handP, cur.s); cur.pose(aclock, q[7], q[8]);
+      const rr = (9 + u * 1.5) * (pt > 1 ? 1.5 : 1) * zoom; tgt.copy(hookP).lerp(handP, act.k === 'land' ? p : 0); tgt.y += u * .1 - rr * .13; v.set(Math.min(19, rr * .55), Math.max(4, rr * .34), rr).add(tgt); if (act.t > T + .5) endAct(); }
+    if (!act) cur.root.position.set(0, cur.y0, -st.z * LEN - 44);
     const far = pos.distanceTo(v) > 140 + R0; if (far) { pos.copy(v).add(new THREE.Vector3(0, 30, 60)); look.copy(tgt); } pos.lerp(v, k); look.lerp(tgt, k);
-    cur.pose(t); cur.root.position.y = cur.y0 + (R0 < 12 ? .3 : .15) * Math.sin(t * 1.6);
+    if (!act) cur.pose(t); if (!act) cur.root.position.y = cur.y0 + (R0 < 12 ? .3 : .15) * Math.sin(t * 1.6);
   }
-  W.cam.position.copy(pos); W.cam.lookAt(look); W.render(t, look, (st.base || st.cast) && !st.ride ? base : cur?.root, st.ride || st.base || st.cast ? 0 : st.z); requestAnimationFrame(frame);
 }
-window.__s = { get play() { return play; }, showBase, setAll, levels, st, show, setRide, jump: z => { rt = 20 - z; pos.z = z; look.z = z - 60; } };
-showBase(); requestAnimationFrame(frame);
+function draw() { const t = still ? 0 : clock.elapsedTime + skip, hub = st.mode !== 'creatures'; W.cam.position.copy(pos); W.cam.lookAt(look); W.render(t, look, hub && !st.ride ? base : cur?.root, st.ride || hub ? 0 : st.z); }
+window.__s = { hold(x) { held = x; }, draw() { draw(); }, step(s) { for (; s > 0; s -= 1 / 30) { skip += 1 / 30; tick(1 / 30); } }, get play() { return play; }, get cur() { return cur; }, get act() { return act; }, mode, perform, showBase, setAll, levels, st, show, faces, setRide, jump: z => { rt = 20 - z; pos.z = z; look.z = z - 60; } };
+mode('play'); requestAnimationFrame(frame);
 </script></body></html>

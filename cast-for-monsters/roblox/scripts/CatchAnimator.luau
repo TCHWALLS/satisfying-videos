@@ -64,7 +64,7 @@ function CatchAnimator.place(box, s, hook, hand, scale)
 	local size = Vector3.new(box[4], box[5], box[6]) * scale
 	local unit = math.max(size.X, size.Y, size.Z) * 0.8
 	local reeled = s[10]
-	local base = hook:Lerp(hand, reeled) + Vector3.new(0, size.Y * (0.08 + 0.42 * reeled), 0)
+	local base = hook:Lerp(hand, reeled) + Vector3.new(0, size.Y * (0.3 + 0.2 * reeled), 0)
 	local flat = Vector3.new(hand.X - hook.X, 0, hand.Z - hook.Z)
 	local frame = CFrame.lookAt(base, base + flat)
 	return frame

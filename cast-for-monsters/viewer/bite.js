@@ -15,7 +15,7 @@ const R = Math.PI / 180, fwd = new THREE.Vector3(), base = new THREE.Vector3(), 
 // Puts the creature in the world. Its mouth meets the hook; reeled 0..1 carries it to hand (a point on the ground in front of the player).
 export function placeCreature(root, box, s, hook, hand, scale) {
   const c = box.getCenter(new THREE.Vector3()), z = box.getSize(new THREE.Vector3()), unit = Math.max(z.x, z.y, z.z) * .8 * scale, p = s[9], S = scale * Math.max(.01, s[6]);
-  base.copy(hook).lerp(hand, p); base.y += z.y * scale * (.08 + .42 * p); fwd.copy(hand).sub(hook); qb.setFromAxisAngle(Y, Math.atan2(-fwd.x, -fwd.z));
+  base.copy(hook).lerp(hand, p); base.y += z.y * scale * (.3 + .2 * p); fwd.copy(hand).sub(hook); qb.setFromAxisAngle(Y, Math.atan2(-fwd.x, -fwd.z));
   off.set(s[0] * unit, s[1] * unit, s[2] * unit + z.z * scale / 2).applyQuaternion(qb); base.add(off); qe.setFromEuler(e.set(s[3] * R, s[4] * R, s[5] * R, 'YXZ')); root.quaternion.copy(qb).multiply(qe); root.scale.setScalar(S);
   root.position.copy(c).multiplyScalar(-S).applyQuaternion(root.quaternion).add(base); return base;
 }
