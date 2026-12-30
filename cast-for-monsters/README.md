@@ -60,19 +60,8 @@ Every price is under 200 Robux. Nothing is random, nothing changes the odds of a
 
 ## Put it in Roblox Studio
 
-1. **Import** every `.glb` in `roblox/zones`, `roblox/creatures` and `roblox/base` with the 3D Importer. Scale unit **Stud**, meshes kept
-   separate (do not merge), names unchanged, directly in Workspace. A Shrimp should be about 9 studs long.
-2. **ReplicatedStorage**, as ModuleScripts: `RigData`, `RigZone1` to `RigZone10`, `CreatureAnimator`, `CatchMoves`, `CatchData`, `CatchRules`,
-   `CatchAnimator`, `Mutations`, `TankData`, `CastData`, `MoveData`, `Casting`, `ShopData`, `ShopIds`, `GameUI`.
-3. **ServerScriptService**: `Tanks`, `Training`, `Catch`, `Profiles`, `Shop` as ModuleScripts, and `Game` as a Script.
-4. **StarterPlayerScripts**, as LocalScripts: `CastClient`, `TankFish`, `TrainingAnimator`, `ZoneMood`.
-5. **Run setup**: paste `SetupInStudio.luau` into the Command Bar once. It sizes and places the zones, adds water, glow, outlines and lighting,
-   and moves creatures to `ReplicatedStorage.Creatures` and everything else to `ReplicatedStorage.Models`.
-6. **Game settings**: server size 6, avatar type R15, StreamingEnabled on, and "Enable Studio Access to API Services" on so saving works in Studio.
-7. **Shop ids**: create the passes and products above in the Creator Dashboard at the prices shown, then paste their ids into `ShopIds`.
-   Until an id is filled in, buying that item in Studio gives it for free so it can be tested, and does nothing in the live game.
-8. **Mutation colours** (optional): upload `roblox/textures/*.png` and put the asset ids in `Mutations.luau` (big creatures) and `Tanks.Textures` (tank fish).
-   Without them only the glowing parts change colour.
+Follow [HANDOFF.md](HANDOFF.md). In short: open `studio/CastForMonsters.rbxl` (every script is already in place), import the models,
+run `SetupInStudio`, run `CheckInStudio` until it says 0 problems, press Play. Shop ids go in `ShopIds`, mutation textures in `TextureIds`.
 
 Progress is saved every 90 seconds, on leaving and after each purchase. A save is locked to one server at a time.
 
@@ -150,5 +139,7 @@ Needs Python with numpy and Pillow. `python3 tools/export.py` rebuilds everythin
 | `bites.py` | every bite, break-off and reel-in |
 | `catch.py`, `cast.py`, `shop.py` | odds, costs and prices |
 | `base.py`, `moves.py`, `icons.py` | plots and tanks, exercises, shop icons |
+
+After changing a script, `rojo build studio -o studio/CastForMonsters.rbxl` rebuilds the Studio file ([Rojo](https://rojo.space)), or `rojo serve studio` syncs live.
 
 To play it in a browser, run `python3 -m http.server` in this folder and open `/viewer/`.

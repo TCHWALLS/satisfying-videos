@@ -18,7 +18,7 @@ local Models = ReplicatedStorage:WaitForChild("Models")
 
 local Tanks = {}
 Tanks.Levels = TankData.levels
-Tanks.Textures = {} -- Tanks.Textures.Megalodon = { Golden = "rbxassetid://..." } from the *_Mini_*.png files
+Tanks.Textures = require(ReplicatedStorage:WaitForChild("TextureIds")).mini
 
 local function pane(info, cf, parent)
 	local lo, hi = info.lo, info.hi
@@ -130,6 +130,7 @@ function Tanks.setGym(hub, slot, level)
 		tank.gym:Destroy()
 	end
 	local gym = Models[CastData.gyms[level].model]:Clone()
+	gym.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	gym:PivotTo(tank.cframe)
 	local mover = MoveData.moves[level].mover -- the moving machine, driven by TrainingAnimator
 	if mover then
@@ -182,6 +183,7 @@ end
 local function clone(creature, mutation)
 	local info = TankData.fish[creature]
 	local fish = Models[info.model]:Clone()
+	fish.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- clients animate it, so it must always be whole
 	fish:SetAttribute("Creature", creature)
 	fish:SetAttribute("Mutation", mutation or "None")
 	local texture = mutation and Tanks.Textures[creature] and Tanks.Textures[creature][mutation]

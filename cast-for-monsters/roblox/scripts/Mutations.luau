@@ -1,10 +1,9 @@
 -- Mutations (ModuleScript, ReplicatedStorage). Recolours a full-size creature. What mutations are worth is in CatchData.
--- Upload the PNGs in roblox/textures, then paste each asset id below.
+-- The recoloured textures are listed in TextureIds. Without them only the glowing parts change colour.
 local RigData = require(script.Parent:WaitForChild("RigData"))
 local Mutations = {}
 
--- Textures.BuffCrab = { Golden = "rbxassetid://123", ... }
-Mutations.Textures = {}
+Mutations.Textures = require(script.Parent:WaitForChild("TextureIds")).big
 
 -- mutation: "None", "Golden", "Neon", "Frozen", "Radioactive" or "Prismatic"
 function Mutations.paint(model, creature, mutation)

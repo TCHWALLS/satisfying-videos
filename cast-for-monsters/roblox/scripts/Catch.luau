@@ -40,6 +40,29 @@ end
 
 local REVEAL = { nothing = 0.8, grow = 1.4, mutate = 1.4 } -- seconds the client shows each result, after 1.7 under water
 
+-- With streaming on, clients only have the map near their focus. During a catch that is the hook, up to 1500 studs away.
+local function follow(player, distance)
+	local spot = Instance.new("Part")
+	spot.Name = "CatchFocus"
+	spot.Anchored = true
+	spot.CanCollide = false
+	spot.CanQuery = false
+	spot.Transparency = 1
+	spot.Position = Vector3.new(0, 5, -distance)
+	spot.Parent = workspace
+	player.ReplicationFocus = spot
+	return spot
+end
+
+local function unfollow(line, player)
+	task.delay(8, function() -- the escape or reel-in is still playing on the client
+		if player.Parent and player.ReplicationFocus == line.spot then
+			player.ReplicationFocus = nil
+		end
+		line.spot:Destroy()
+	end)
+end
+
 local function openChoice(player, seconds)
 	local line = lines[player]
 	line.ready = os.clock() + seconds
@@ -55,7 +78,7 @@ function Catch.begin(player, distance, zone)
 		return
 	end
 	local fish = CatchRules.hook(zone, Catch.rng)
-	lines[player] = { fish = fish, distance = distance }
+	lines[player] = { fish = fish, distance = distance, spot = follow(player, distance) }
 	openChoice(player, Catch.flight(distance) + runTime(fish.creature, "bite"))
 	remotes.Update:FireAllClients(player, "bite", fish, distance)
 end
@@ -63,6 +86,7 @@ end
 local function reel(player)
 	local line = lines[player]
 	lines[player] = nil
+	unfollow(line, player)
 	remotes.Update:FireAllClients(player, "land", line.fish, line.distance)
 	Catch.caught(player, line.fish)
 end
@@ -80,6 +104,7 @@ function Catch.choose(player, choice)
 		remotes.Update:FireAllClients(player, result, line.fish, line.distance)
 		if result == "lost" then
 			lines[player] = nil
+			unfollow(line, player)
 		else
 			openChoice(player, 1.7 + (REVEAL[result] or runTime(line.fish.creature, "bite")))
 		end
@@ -102,6 +127,7 @@ function Catch.leave(player)
 	local line = lines[player]
 	lines[player] = nil
 	if line then
+		unfollow(line, player)
 		Catch.caught(player, line.fish)
 	end
 end

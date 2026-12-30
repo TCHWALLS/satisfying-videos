@@ -1,0 +1,150 @@
+{
+  "name": "CastForMonsters",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "RigData": {
+        "$path": "../roblox/scripts/RigData.luau"
+      },
+      "RigZone1": {
+        "$path": "../roblox/scripts/RigZone1.luau"
+      },
+      "RigZone2": {
+        "$path": "../roblox/scripts/RigZone2.luau"
+      },
+      "RigZone3": {
+        "$path": "../roblox/scripts/RigZone3.luau"
+      },
+      "RigZone4": {
+        "$path": "../roblox/scripts/RigZone4.luau"
+      },
+      "RigZone5": {
+        "$path": "../roblox/scripts/RigZone5.luau"
+      },
+      "RigZone6": {
+        "$path": "../roblox/scripts/RigZone6.luau"
+      },
+      "RigZone7": {
+        "$path": "../roblox/scripts/RigZone7.luau"
+      },
+      "RigZone8": {
+        "$path": "../roblox/scripts/RigZone8.luau"
+      },
+      "RigZone9": {
+        "$path": "../roblox/scripts/RigZone9.luau"
+      },
+      "RigZone10": {
+        "$path": "../roblox/scripts/RigZone10.luau"
+      },
+      "CreatureAnimator": {
+        "$path": "../roblox/scripts/CreatureAnimator.luau"
+      },
+      "CatchMoves": {
+        "$path": "../roblox/scripts/CatchMoves.luau"
+      },
+      "CatchData": {
+        "$path": "../roblox/scripts/CatchData.luau"
+      },
+      "CatchRules": {
+        "$path": "../roblox/scripts/CatchRules.luau"
+      },
+      "CatchAnimator": {
+        "$path": "../roblox/scripts/CatchAnimator.luau"
+      },
+      "Mutations": {
+        "$path": "../roblox/scripts/Mutations.luau"
+      },
+      "TextureIds": {
+        "$path": "../roblox/scripts/TextureIds.luau"
+      },
+      "TankData": {
+        "$path": "../roblox/scripts/TankData.luau"
+      },
+      "CastData": {
+        "$path": "../roblox/scripts/CastData.luau"
+      },
+      "MoveData": {
+        "$path": "../roblox/scripts/MoveData.luau"
+      },
+      "Casting": {
+        "$path": "../roblox/scripts/Casting.luau"
+      },
+      "ShopData": {
+        "$path": "../roblox/scripts/ShopData.luau"
+      },
+      "ShopIds": {
+        "$path": "../roblox/scripts/ShopIds.luau"
+      },
+      "GameUI": {
+        "$path": "../roblox/scripts/GameUI.luau"
+      }
+    },
+    "ServerScriptService": {
+      "Tanks": {
+        "$path": "../roblox/scripts/Tanks.luau"
+      },
+      "Training": {
+        "$path": "../roblox/scripts/Training.luau"
+      },
+      "Catch": {
+        "$path": "../roblox/scripts/Catch.luau"
+      },
+      "Profiles": {
+        "$path": "../roblox/scripts/Profiles.luau"
+      },
+      "Shop": {
+        "$path": "../roblox/scripts/Shop.luau"
+      },
+      "Game": {
+        "$path": "../roblox/scripts/Game.server.luau"
+      }
+    },
+    "ServerStorage": {
+      "SetupInStudio": {
+        "$path": "../roblox/scripts/SetupInStudio.luau"
+      },
+      "CheckInStudio": {
+        "$path": "../roblox/scripts/CheckInStudio.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "CastClient": {
+          "$path": "../roblox/scripts/CastClient.client.luau"
+        },
+        "TankFish": {
+          "$path": "../roblox/scripts/TankFish.client.luau"
+        },
+        "TrainingAnimator": {
+          "$path": "../roblox/scripts/TrainingAnimator.client.luau"
+        },
+        "ZoneMood": {
+          "$path": "../roblox/scripts/ZoneMood.client.luau"
+        }
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Transparency": 1,
+          "CanCollide": false,
+          "Size": [
+            12,
+            1,
+            12
+          ],
+          "Position": [
+            0,
+            4,
+            60
+          ]
+        }
+      }
+    }
+  }
+}

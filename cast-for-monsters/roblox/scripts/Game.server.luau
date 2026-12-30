@@ -205,6 +205,14 @@ local function goldName(player)
 	player.Character.Humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 end
 
+-- Everyone starts in the middle of their own plot.
+local function goHome(player)
+	local plot = plots[player]
+	if plot and player.Character then
+		player.Character:PivotTo(hub.tanks[plot.slot].cframe * CFrame.new(0, 5, -14))
+	end
+end
+
 Training.charge = charge
 Training.multiplier = function(player)
 	return Shop.multiplier(player, "power")
@@ -286,8 +294,12 @@ local function join(player)
 	end, profile)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Head", 5)
+		character:WaitForChild("HumanoidRootPart", 5)
+		task.wait() -- Roblox places the character first
+		goHome(player)
 		goldName(player)
 	end)
+	goHome(player)
 	showTank(player)
 	player:SetAttribute("VIP", Shop.has(player, "VIP"))
 	goldName(player)
