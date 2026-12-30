@@ -1,4 +1,4 @@
-// Sky, light, water and the five zone segments laid end to end down the lane.
+// Sky, light, water and the ten zone segments laid end to end down the lane.
 import { THREE, build } from './brick.js';
 import { post } from './post.js';
 export const LEN = 150;
@@ -8,8 +8,13 @@ export const ZONES = [
   { name: 'Kelp Forest', top: '#0c9a8e', low: '#c9ff9a', fog: '#b4f08c', sun: '#fff6b8', amb: '#dcf5d0', gnd: '#6a9a4a', a: '#22c98a', b: '#0f8f78', near: 80, far: 380, dark: 0 },
   { name: 'Deep Blue', top: '#040620', low: '#2438c8', fog: '#1c2c9e', sun: '#c4d4ff', amb: '#aab8ff', gnd: '#4a4fd0', a: '#1450e8', b: '#0a2696', near: 70, far: 400, dark: 1 },
   { name: 'Shipwreck Graveyard', top: '#1a0a3c', low: '#ff6a5a', fog: '#a04a86', sun: '#ffb48a', amb: '#c8aef5', gnd: '#6a4a8a', a: '#1fa08c', b: '#165a78', near: 70, far: 400, dark: .7 },
+  { name: 'Frozen Sea', top: '#2f6ae0', low: '#d8f4ff', fog: '#dcf2ff', sun: '#fff6e8', amb: '#e8f2ff', gnd: '#8fb8e8', a: '#5fd0f8', b: '#2f8ae0', near: 90, far: 420, dark: 0 },
+  { name: 'Toxic Tide', top: '#1f3a2a', low: '#c8e84a', fog: '#a8c83a', sun: '#f4ffb0', amb: '#d8e8b8', gnd: '#6a5a8a', a: '#8ae01f', b: '#4a9a1a', near: 80, far: 380, dark: 0 },
+  { name: 'Lava Ocean', top: '#1a0610', low: '#d8401f', fog: '#8a2a1f', sun: '#ffb06a', amb: '#f0b8a8', gnd: '#a84a2a', a: '#ffa01f', b: '#e8401a', near: 80, far: 400, dark: .55 },
+  { name: 'Sunken Atlantis', top: '#0a4a9a', low: '#5fe8d8', fog: '#7ae0d4', sun: '#fff4c8', amb: '#d8f4ff', gnd: '#c8a868', a: '#2fe0d0', b: '#0f8ab8', near: 90, far: 420, dark: 0 },
+  { name: 'Space Tide', top: '#05031a', low: '#5a1f9a', fog: '#3a1a78', sun: '#e0d0ff', amb: '#c0b0ff', gnd: '#6a4ad8', a: '#6a3bf0', b: '#2a12a0', near: 80, far: 420, dark: 1 },
 ];
-const C = h => new THREE.Color(h);
+const N = ZONES.length, C = h => new THREE.Color(h);
 export function world(canvas) {
   const R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: location.pathname.endsWith('zone.html') }), P = post(R);
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -32,20 +37,20 @@ export function world(canvas) {
   scene.add(hemi, sun, sun.target);
   const key = new THREE.DirectionalLight('#fff', .85); scene.add(key, key.target);
   // Water: stepped, blocky ripples so it sits with the bricks
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(1200, LEN * 5 + 1500).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: U,
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1200, LEN * N + 1500).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: U,
     vertexShader: 'varying vec3 w;varying float z;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;vec4 v=viewMatrix*p;z=-v.z;gl_Position=projectionMatrix*v;}',
     fragmentShader: `varying vec3 w;varying float z;uniform vec3 a,b,fog;uniform float t,near,far;
       void main(){vec2 c=floor(w.xz/1.6)*1.6;float s=sin(c.x*.21+t*.9)+sin(c.y*.17-t*1.1)+sin((c.x+c.y)*.31+t*.7)+sin((c.x-c.y)*.13-t*.5);
       float q=floor((s*.125+.5)*6.)/6.;vec3 k=mix(b,a,q);vec2 u=abs(fract(w.xz/1.6)-.5);float st=step(max(u.x,u.y),.3)-step(max(u.x,u.y),.24);k*=1.+st*.1*smoothstep(90.,30.,z);float e=step(3.1,s)*.75;
       float edge=abs(w.x)-25.2-sin(c.y*.4+t)*.9;float f=step(0.,edge)*step(edge,4.)*step(w.z,3.)*.7;k=mix(k,vec3(1.),max(e,f));
       vec3 o=mix(k,fog,smoothstep(near,far,z));gl_FragColor=vec4(o,mix(.74,1.,max(max(e,f),smoothstep(60.,260.,z))));\n}` }));
-  water.position.set(0, 0, -LEN * 2.5 - 250); scene.add(water);
+  water.position.set(0, 0, -LEN * N / 2 - 250); scene.add(water);
   const segs = [];
   const addZone = (i, data) => { const s = build(data); s.root.position.z = -i * LEN; s.root.updateMatrixWorld(true); scene.add(s.root); segs[i] = s; return s; };
   const mixK = (k, f, i, j) => C(ZONES[i][k]).lerp(C(ZONES[j][k]), f);
   const size = (w, h, pr) => { R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); P.size(w, h, pr); };
   const render = (t, focus, subject, from = 0) => {
-    const x = Math.min(3.999, Math.max(0, -focus.z / LEN)), i = Math.floor(x), g = x - i, f = g < .8 ? 0 : (g - .8) / .2, j = Math.min(4, i + 1), n = k => ZONES[i][k] + (ZONES[j][k] - ZONES[i][k]) * f;
+    const x = Math.min(N - 1.001, Math.max(0, -focus.z / LEN)), i = Math.floor(x), g = x - i, f = g < .8 ? 0 : (g - .8) / .2, j = Math.min(N - 1, i + 1), n = k => ZONES[i][k] + (ZONES[j][k] - ZONES[i][k]) * f;
     for (const k of ['top', 'low', 'fog', 'a', 'b']) U[k].value.copy(mixK(k, f, i, j));
     const push = Math.max(0, cam.position.distanceTo(focus) - 45); U.near.value = scene.fog.near = n('near') + push; U.far.value = scene.fog.far = n('far') + push; scene.fog.color.copy(U.fog.value); U.t.value = t; U.dark.value = n('dark'); hemi.intensity = 2.15 - .35 * n('dark'); sun.intensity = 2.5 - .5 * n('dark');
     hemi.color.copy(mixK('amb', f, i, j)); hemi.groundColor.copy(mixK('gnd', f, i, j)); sun.color.copy(mixK('sun', f, i, j));

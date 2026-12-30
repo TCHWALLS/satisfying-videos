@@ -1,6 +1,7 @@
 """Casting numbers, and a simulated player that checks how long they take. Run it to print the pacing.
 Strength = Power x rod. Distance climbs with the logarithm of strength, so each zone needs many times more than the last."""
 import math, random
+import catch
 LEN, ZONES = 150, 10
 SHORE = 30                # studs from the lane start to open water: the shortest cast there is
 # (name, power each second, cost). The training zone levels up exactly like the tank does.
@@ -22,18 +23,18 @@ def distance(strength):
 
 TARGET = [0, 2, 8, 22, 50, 105, 210, 420, 840, 1600, 3000]                  # minutes of active play to reach each zone; the costs above were solved from this
 def simulate(reach=REACH, active=True, seed=1, limit=6000, out=None, snap=()):
-    """25 s training then one 15 s cast, over and over, always buying the cheapest upgrade it can afford."""
+    """25 s training then one 20 s cast and catch, over and over, always buying the cheapest upgrade it can afford."""
     r = random.Random(seed); T = reach; cash = t = 0; power = 1; gym = rod = tank = reb = 0; fish = []; z = 0; log = [(0, 0)]
     shots = []
     while t < limit*60 and z < ZONES:
         if len(shots) < len(snap) and t >= snap[len(shots)]*60: shots.append(dict(minutes=snap[len(shots)], power=power, cash=round(cash), gym=gym+1, rod=rod+1, tank=tank+1, rebirths=reb, fish=fish, best=z))
-        t += 40; inc = sum(fish); cash += inc*40; power += GYMS[gym][1]*(2 if active else 1)*(1+reb*REBIRTH['bonus'])*25; s = power*RODS[rod][1]
+        t += 45; inc = sum(fish); cash += inc*45; power += GYMS[gym][1]*(2 if active else 1)*(1+reb*REBIRTH['bonus'])*25; s = power*RODS[rod][1]
         while True:
             if s < T[z+1]: break
             z += 1; log.append((z, t/60))
             if z == ZONES: break
         if z == ZONES: break
-        q = r.random()*100; m = 1 if q < 60 else 4 if q < 85 else 20 if q < 95 else 75 if q < 99 else 300 if q < 99.9 else 2500
+        m = catch.play(r, 1.1)
         h = max(0, sum(s >= x for x in T)-1); fish = sorted(fish+[25**min(h, 9)*m], reverse=True)[:tank+3]
         while True:
             opts = [(L[i+1], k) for k, L, i in (('gym', [g[2] for g in GYMS], gym), ('rod', [g[2] for g in RODS], rod), ('tank', TANKS, tank)) if i < 9]

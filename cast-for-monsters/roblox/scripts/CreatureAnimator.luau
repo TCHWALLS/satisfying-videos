@@ -51,20 +51,46 @@ function Animator.setup(model)
 	return rig
 end
 
+-- How far a jaw swings when fully open, in degrees. A lid opens upwards.
+local function opens(name)
+	if string.sub(name, 1, 3) == "Jaw" then
+		return -26
+	end
+	return name == "Lid" and 34 or 0
+end
+
 -- Joint transforms in the model's own space at time t. Parents always come before children.
-function Animator.pose(rig, t)
+-- gain: how hard the joints work (1 = idle). jaw: 1 wide open, below 0 shut.
+function Animator.pose(rig, t, gain, jaw)
+	gain, jaw = gain or 1, jaw or 0
 	local world = {}
 	for _, j in rig.joints do
 		local parent = (j.parent and world[j.parent]) or CFrame.new()
 		if j.amp ~= 0 then
 			local pivot = CFrame.new(v3(j.pivot) * rig.scale)
-			local angle = math.rad(j.amp) * math.sin(t * j.freq * math.pi * 1.2 + j.phase)
+			local open = opens(j.name)
+			local swing = math.clamp(j.amp * gain * math.sin(t * j.freq * math.pi * 1.2 + j.phase), -48, 48)
+			if open ~= 0 and jaw ~= 0 then
+				swing = swing * 0.3
+			end
+			local angle = math.rad(swing + open * math.clamp(jaw, -0.12, 1.6))
 			world[j.name] = parent * pivot * CFrame.fromAxisAngle(v3(j.axis), angle) * pivot:Inverse()
 		else
 			world[j.name] = parent
 		end
 	end
 	return world
+end
+
+-- Moves every part of one creature so its design origin sits at cf. For creatures you drive yourself (see CatchAnimator).
+function Animator.place(rig, cf, t, gain, jaw)
+	local world = Animator.pose(rig, t, gain, jaw)
+	local parts, frames = { rig.root }, { cf * rig.rootInv:Inverse() }
+	for _, p in rig.parts do
+		table.insert(parts, p.part)
+		table.insert(frames, cf * world[p.joint] * p.rest)
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function step()

@@ -1,7 +1,7 @@
 """Player base: one plot with six tank pads, and the ten tank levels that go on them.
 Tank space: x across, y up from the pad, z=0 is the front glass and +z runs back. Level n holds n+2 fish."""
 from zones import *
-import creatures
+import roster
 import cast
 LEVELS = list(zip(('Starter Tank', 'Bubble Box', 'Reef Tank', 'Castle Tank', 'Treasure Vault', 'Volcano Tank', 'Crystal Temple', 'Shipwreck Tank', "Kraken's Grip", 'Monster Pond'), cast.TANKS))
 
@@ -218,4 +218,4 @@ def mini(fn):
     gl = np.array([False]+[g for _, g in m.pal[1:]])
     for p in np.argwhere(fill): q = B[tuple(p)]; q = q[q > 0]; b = np.bincount(q, minlength=len(m.pal)).astype(float); b[gl] *= 1.8; v.G[tuple(p)] = b.argmax()
     v.weld(v.G > 0); v.check(); P = np.argwhere(v.G > 0); lo, hi = P.min(0), P.max(0)+1; v.G = v.G[tuple(slice(a, b) for a, b in zip(lo, hi))]; v.Pt = np.zeros_like(v.G); v.n = v.G.shape; v.lo = -np.array(v.n)/2; v.len = float(max(v.n)*v.size); return v
-MINIS = [lambda q=q: mini(q[2]) for q in creatures.ALL]
+MINIS = [lambda q=q: mini(q[2]) for q in roster.ALL]

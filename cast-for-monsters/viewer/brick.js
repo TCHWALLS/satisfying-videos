@@ -62,7 +62,9 @@ export function build(M) {
       }); A.needsUpdate = true; } };
   paint('None');
   const ax = M.rig.map(r => new THREE.Vector3(...r.axis));
-  const pose = t => M.rig.forEach((r, i) => { if (r.amp) nodes[i].quaternion.setFromAxisAngle(ax[i], r.amp * Math.PI / 180 * Math.sin(t * r.freq * Math.PI * 1.2 + r.phase)); });
+  // gain: how hard the joints work. jaw: 1 wide open, below 0 shut. Same maths as CreatureAnimator.luau
+  const jaws = M.rig.map(r => /^Jaw/.test(r.name) ? -26 : r.name === 'Lid' ? 34 : 0);
+  const pose = (t, gain = 1, jaw = 0) => M.rig.forEach((r, i) => { if (r.amp) nodes[i].quaternion.setFromAxisAngle(ax[i], (Math.max(-48, Math.min(48, r.amp * gain * Math.sin(t * r.freq * Math.PI * 1.2 + r.phase))) * (jaws[i] && jaw ? .3 : 1) + jaws[i] * Math.max(-.12, Math.min(1.6, jaw))) * Math.PI / 180); });
   return { root, paint, pose, box, n: M.blocks };
 }
 export { THREE };
