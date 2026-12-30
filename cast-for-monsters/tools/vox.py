@@ -208,7 +208,8 @@ class Vox:
     def quads(s, merge=False, closed=False):
         """[(x, y, z, dir, size, ao, colour, part)]. Hidden overlap is added at joints so bends never open a gap."""
         F = np.pad(s.G > 0, 1); out = []
-        if closed: F[0], F[-1], F[:, 0] = True, True, True   # never seen: outer walls and underside
+        if closed: F[:, 0] = True
+        if closed and closed != 'floor': F[0], F[-1] = True, True   # never seen: outer walls and underside
         solid = s.G > 0; Fi = np.pad(solid, 1); inner = solid.copy()
         for d in DIRS: inner &= np.roll(Fi, d, (0, 1, 2))[1:-1, 1:-1, 1:-1]
         used = [i for i in range(len(s.parts)) if ((s.Pt == i) & solid).any()]

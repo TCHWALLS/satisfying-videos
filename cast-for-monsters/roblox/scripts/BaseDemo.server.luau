@@ -1,15 +1,14 @@
--- Script, ServerScriptService. A working demo: gives each player a base, starter fish and upgrade prompts.
--- Cash is a plain leaderstat and nothing is saved yet. Swap charge() for your own money system.
+-- Script, ServerScriptService. A working demo: gives each player a plot, starter fish and an upgrade prompt.
+-- Set the server size to 6. Cash is a plain leaderstat and nothing is saved yet. Swap charge() for your own money system.
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Tanks = require(ServerScriptService:WaitForChild("Tanks"))
 local START_CASH = 1000000
-local SPACING = 260
 local OFFER_PRODUCT_ID = 0 -- your developer product id; 0 leaves the Robux spot empty
 local OFFER_CREATURE, OFFER_MUTATION = "KelpDragon", "Golden" -- what stands on the pedestal
-local taken = {}
-local bases = {}
+local hub = Tanks.newHub(CFrame.new())
+local plots = {} -- player -> { slot, extras }
 
 local function charge(player, cost)
 	local cash = player.leaderstats.Cash
@@ -30,16 +29,16 @@ local function short(n)
 	return "$" .. string.format("%g", n) .. units[i]
 end
 
-local function addPrompt(player, base, slot)
-	local tank = base.tanks[slot]
+local function addPrompt(player, slot, extras)
+	local tank = hub.tanks[slot]
 	local pad = Instance.new("Part") -- sits on the green upgrade pad in front of the tank
 	pad.Name = "UpgradePad"
 	pad.Size = Vector3.new(7, 1, 7)
-	pad.CFrame = tank.cframe * CFrame.new(8.5, 1, -8.5)
+	pad.CFrame = Tanks.place(hub, slot, "upgrade")
 	pad.Transparency = 1
 	pad.Anchored = true
 	pad.CanCollide = false
-	pad.Parent = base.folder
+	pad.Parent = extras
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.HoldDuration = 0.4
 	prompt.MaxActivationDistance = 12
@@ -54,22 +53,21 @@ local function addPrompt(player, base, slot)
 	prompt.Triggered:Connect(function(who)
 		local nextInfo = Tanks.Levels[tank.level + 1]
 		if who == player and nextInfo and charge(player, nextInfo.cost) then
-			Tanks.setLevel(base, slot, tank.level + 1)
+			Tanks.setLevel(hub, slot, tank.level + 1)
 			refresh()
 		end
 	end)
 	refresh()
 end
 
--- Shows the offer on the front-left pedestal. Granting it belongs in your MarketplaceService.ProcessReceipt handler.
-local function addOffer(base)
+-- Shows the offer on this plot's front-left pedestal. Only its owner can buy there. Granting it belongs in your MarketplaceService.ProcessReceipt handler.
+local function addOffer(player, slot, extras)
 	if OFFER_PRODUCT_ID == 0 then
 		return
 	end
-	local spot = base.spots.robux
 	local item = Tanks.display(OFFER_CREATURE, OFFER_MUTATION, 12)
-	item:PivotTo(spot.cframe * CFrame.new(spot.item[1], spot.item[2] + 5, spot.item[3]))
-	item.Parent = base.folder
+	item:PivotTo(Tanks.place(hub, slot, "item") * CFrame.new(0, 5, 0))
+	item.Parent = extras
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Buy"
 	prompt.ObjectText = OFFER_MUTATION .. " " .. OFFER_CREATURE
@@ -77,7 +75,9 @@ local function addOffer(base)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = item:FindFirstChildWhichIsA("BasePart", true)
 	prompt.Triggered:Connect(function(who)
-		MarketplaceService:PromptProductPurchase(who, OFFER_PRODUCT_ID)
+		if who == player then
+			MarketplaceService:PromptProductPurchase(who, OFFER_PRODUCT_ID)
+		end
 	end)
 end
 
@@ -89,19 +89,19 @@ local function join(player)
 	cash.Value = START_CASH
 	cash.Parent = stats
 	stats.Parent = player
-	local plot = 1
-	while taken[plot] do
-		plot = plot + 1
+	local slot = Tanks.claim(hub, player)
+	if not slot then
+		warn("All six plots are taken. Set the server size to 6 players.")
+		return
 	end
-	taken[plot] = player
-	local base = Tanks.newBase(CFrame.new((plot - 1) * SPACING, 0, 20))
-	bases[player] = base
-	addOffer(base)
-	for slot = 1, #base.tanks do
-		addPrompt(player, base, slot)
-	end
+	local extras = Instance.new("Folder")
+	extras.Name = player.Name
+	extras.Parent = hub.folder
+	plots[player] = { slot = slot, extras = extras }
+	addPrompt(player, slot, extras)
+	addOffer(player, slot, extras)
 	for _, creature in { "Shrimp", "Clownfish", "Tuna" } do
-		Tanks.addFish(base, 1, creature)
+		Tanks.addFish(hub, slot, creature)
 	end
 end
 
@@ -110,13 +110,10 @@ for _, player in Players:GetPlayers() do
 	task.spawn(join, player)
 end
 Players.PlayerRemoving:Connect(function(player)
-	for plot, owner in taken do
-		if owner == player then
-			taken[plot] = nil
-		end
-	end
-	if bases[player] then
-		bases[player].folder:Destroy()
-		bases[player] = nil
+	local plot = plots[player]
+	if plot then
+		plots[player] = nil
+		plot.extras:Destroy()
+		Tanks.release(hub, plot.slot)
 	end
 end)

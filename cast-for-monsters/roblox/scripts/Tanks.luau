@@ -1,10 +1,12 @@
--- Tanks (ModuleScript, ServerScriptService). Player bases with six tanks, ten levels each.
+-- Tanks (ModuleScript, ServerScriptService). Six player plots around the lane, one tank each, ten levels.
 -- Level 1 holds 3 fish and every level adds one, so level 10 (the Monster Pond) holds 12.
 --
---   local base = Tanks.newBase(CFrame.new(0, 0, 200))
---   Tanks.setLevel(base, 1, 4)                  -- tank 1 becomes the Castle Tank, fish stay in
---   Tanks.addFish(base, 1, "Megalodon", "Golden") -- returns nil when the tank is full
---   Tanks.removeFish(base, 1, fishModel)
+--   local hub = Tanks.newHub(CFrame.new())
+--   local slot = Tanks.claim(hub, player)          -- 1 to 6
+--   Tanks.setLevel(hub, slot, 4)                   -- becomes the Castle Tank, fish stay in
+--   Tanks.addFish(hub, slot, "Megalodon", "Golden") -- returns nil when the tank is full
+--   Tanks.removeFish(hub, slot, fishModel)
+--   Tanks.place(hub, slot, "station")              -- CFrame of that player's training circle
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TankData = require(ReplicatedStorage:WaitForChild("TankData"))
@@ -52,36 +54,60 @@ local function fit(tank, fish)
 	fish:PivotTo(tank.cframe * CFrame.new(0, (swim.lo[2] + swim.hi[2]) / 2, (swim.lo[3] + swim.hi[3]) / 2))
 end
 
-function Tanks.newBase(cf)
+-- One hub per server: shared ground plus six plots. A plot has no tank until Tanks.claim gives it to a player.
+function Tanks.newHub(cf)
 	local folder = Instance.new("Folder")
-	folder.Name = "Base"
-	local ground = Models[TankData.base.model]:Clone()
-	ground:PivotTo(cf)
-	ground.Parent = folder
+	folder.Name = "Hub"
+	for _, info in TankData.hub do
+		local ground = Models[info.model]:Clone()
+		ground:PivotTo(cf)
+		ground.Parent = folder
+	end
 	folder.Parent = workspace
-	local base = { folder = folder, cframe = cf, tanks = {}, spots = {} }
-	local function place(info)
-		local at = cf * CFrame.new(info.x, TankData.base.ground, info.z) * CFrame.Angles(0, math.rad(info.yaw), 0)
-		local stand = Models[info.stand.model]:Clone()
+	local hub = { folder = folder, cframe = cf, tanks = {} }
+	for i, pad in TankData.pads do
+		local at = cf * CFrame.new(pad.x, TankData.ground, pad.z) * CFrame.Angles(0, math.rad(pad.yaw), 0)
+		local stand = Models[pad.stand.model]:Clone()
 		stand:PivotTo(at)
 		stand.Parent = folder
-		return at, stand
+		hub.tanks[i] = { cframe = at, level = 0, fish = {} }
 	end
-	-- base.spots.robux and base.spots.training: free areas either side of the lane entrance
-	for name, info in TankData.spots do
-		local at, stand = place(info)
-		base.spots[name] = { cframe = at, stand = stand, item = info.item, stations = info.stations }
-	end
-	for i, pad in TankData.pads do
-		local at = place(pad)
-		base.tanks[i] = { cframe = at, level = 0, fish = {} }
-		Tanks.setLevel(base, i, 1)
-	end
-	return base
+	return hub
 end
 
-function Tanks.setLevel(base, slot, level)
-	local tank = base.tanks[slot]
+-- Gives the player the first free plot and returns its number, or nil when all six are taken.
+function Tanks.claim(hub, player)
+	for slot, tank in hub.tanks do
+		if not tank.owner then
+			tank.owner = player
+			Tanks.setLevel(hub, slot, 1)
+			return slot
+		end
+	end
+	return nil
+end
+
+-- Empties a plot when its player leaves.
+function Tanks.release(hub, slot)
+	local tank = hub.tanks[slot]
+	for _, fish in tank.fish do
+		fish:Destroy()
+	end
+	tank.fish = {}
+	if tank.model then
+		tank.model:Destroy()
+	end
+	tank.model, tank.owner, tank.level = nil, nil, 0
+end
+
+-- Where something stands in a plot: "item" (paid item), "station" (training), "upgrade" or "collect".
+function Tanks.place(hub, slot, name)
+	local at = TankData.yard[name]
+	return hub.tanks[slot].cframe * CFrame.new(at[1], at[2], at[3])
+end
+
+function Tanks.setLevel(hub, slot, level)
+	local tank = hub.tanks[slot]
 	local info = Tanks.Levels[level]
 	if not info or #tank.fish > info.capacity then
 		return false
@@ -94,7 +120,7 @@ function Tanks.setLevel(base, slot, level)
 	for _, p in info.panes do
 		pane(p, tank.cframe, model)
 	end
-	model.Parent = base.folder
+	model.Parent = hub.folder
 	tank.model = model
 	tank.level = level
 	for _, fish in tank.fish do
@@ -103,8 +129,8 @@ function Tanks.setLevel(base, slot, level)
 	return true
 end
 
-function Tanks.capacity(base, slot)
-	return Tanks.Levels[base.tanks[slot].level].capacity
+function Tanks.capacity(hub, slot)
+	return Tanks.Levels[hub.tanks[slot].level].capacity
 end
 
 local function clone(creature, mutation)
@@ -133,22 +159,22 @@ function Tanks.display(creature, mutation, length)
 	return model
 end
 
-function Tanks.addFish(base, slot, creature, mutation)
-	local tank = base.tanks[slot]
-	if #tank.fish >= Tanks.capacity(base, slot) then
+function Tanks.addFish(hub, slot, creature, mutation)
+	local tank = hub.tanks[slot]
+	if #tank.fish >= Tanks.capacity(hub, slot) then
 		return nil
 	end
 	local fish = clone(creature, mutation)
 	table.insert(tank.fish, fish)
 	fit(tank, fish)
 	renumber(tank)
-	fish.Parent = base.folder
+	fish.Parent = hub.folder
 	CollectionService:AddTag(fish, "TankFish")
 	return fish
 end
 
-function Tanks.removeFish(base, slot, fish)
-	local tank = base.tanks[slot]
+function Tanks.removeFish(hub, slot, fish)
+	local tank = hub.tanks[slot]
 	local i = table.find(tank.fish, fish)
 	if i then
 		table.remove(tank.fish, i)

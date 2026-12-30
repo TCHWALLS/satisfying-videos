@@ -41,10 +41,12 @@ show at once, so only outline creatures near the player once pens fill up.
 Needs Python with numpy and Pillow: `python3 tools/export.py` rebuilds everything in about 25 seconds.
 To see the viewer locally, serve this folder (`python3 -m http.server`) and open `/viewer/`.
 
-## Player base: six tanks, ten levels
+## Player plots: six players, one tank each, ten levels
 
-`roblox/base/` holds `PlayerBase`, `Tank1` to `Tank10`, and a light one-piece `*_Mini` version of each creature for the tanks.
-A tank holds level + 2 fish: 3 at level 1, 12 at level 10 (72 fish in a maxed base).
+Each server has one hub: six player plots on a wide ring around the lane entrance, open in the middle.
+Every plot has its own tank at the back, a shop pedestal for a paid item front left, a training circle front right, and upgrade and collect pads between them.
+`roblox/base/` holds the ground (`Hub1` to `4`), the plots (`Plot1` to `6`), the tanks (`Tank1` to `10`), and a light `*_Mini` version of each creature.
+A tank holds level + 2 fish: 3 at level 1, 12 at level 10 (72 fish on a fully maxed server).
 
 | Level | Tank | Holds | Cost (placeholder) |
 |---|---|---|---|
@@ -61,16 +63,13 @@ A tank holds level + 2 fish: 3 at level 1, 12 at level 10 (72 fish in a maxed ba
 
 Setup, on top of the steps above:
 
-1. Import every `.glb` in `roblox/base/` with the 3D Importer.
+1. Import every `.glb` in `roblox/base/` with the 3D Importer. Set the server size to 6 players.
 2. Add `TankData.luau` as a ModuleScript named `TankData` in ReplicatedStorage, then run `SetupInStudio.luau`. It moves the models to `ReplicatedStorage.Models`.
 3. Add `Tanks.luau` as a ModuleScript named `Tanks` in ServerScriptService, `BaseDemo.server.luau` as a Script beside it, and `TankFish.client.luau` as a LocalScript in StarterPlayerScripts.
-4. Press Play. You get a base, three fish, $1M of test cash and an upgrade prompt on each green pad.
+4. Press Play. You get the first free plot, three fish, $1M of test cash and an upgrade prompt on your green pad.
 
-The six tanks stand on a ring that opens toward the lane. Facing the lane from the middle, the front left holds `RobuxSpot`
-(a pedestal for one paid item) and the front right holds `TrainingSpot` (three marked places to train). Each plot is its own
-model (`TankStand1` to `6` and the two spots), so you can move one without touching the ground. Positions are `RING_R`, `PADS` and `SPOTS` in `tools/base.py`.
-Scripts reach the spots through `base.spots.robux` and `base.spots.training`. To put an item on the pedestal, set `OFFER_PRODUCT_ID` in `BaseDemo`;
-granting the purchase still needs your own `ProcessReceipt` handler.
+Players get a plot when they join and it empties when they leave. `Tanks.place(hub, slot, "station")` gives the position of a player's training circle,
+`"item"` the shop pedestal, `"upgrade"` and `"collect"` the pads. To sell an item, set `OFFER_PRODUCT_ID` in `BaseDemo`; granting it needs your own `ProcessReceipt` handler.
 
-The demo does not save anything, and the yellow $ pads do not pay out yet. Glass and water are plain Parts made by `Tanks.luau`.
-The fish loops are fitted to each tank during export, so fish do not pass through the scenery or each other. Edit tanks and costs in `tools/base.py`.
+The demo does not save anything. The $ pads do not pay out and the training circles do nothing yet. Glass and water are plain Parts made by `Tanks.luau`.
+The fish loops are fitted to each tank during export, so fish do not pass through the scenery or each other. Edit the layout, tanks and costs in `tools/base.py`.

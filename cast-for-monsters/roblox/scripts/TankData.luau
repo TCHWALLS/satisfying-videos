@@ -24,17 +24,21 @@ return {
 		RustyPiranha = { model = "RustyPiranha_Mini", length = 11, ref = { mesh = "Body_1", center = { 0, 0, 0 }, size = { 8, 9.5, 11 } }, glow = { ["FF1F1F"] = { Golden = "EAA91B", Neon = "24DFA7", Frozen = "77BFEF", Radioactive = "57AB15", Prismatic = "42FFFF" }, ["4DFFB0"] = { Golden = "FFD754", Neon = "F9FF81", Frozen = "BFE8FB", Radioactive = "A7EF37", Prismatic = "77FFFF" } } },
 		GhostKraken = { model = "GhostKraken_Mini", length = 44.16, ref = { mesh = "Body_1", center = { 0, 0, 0 }, size = { 44.16, 40.48, 29.44 } }, glow = { ["2AFFE0"] = { Golden = "FFD650", Neon = "B6FF7B", Frozen = "BDE7FB", Radioactive = "A4EF34", Prismatic = "75FFFF" }, ["FFB01F"] = { Golden = "FFD346", Neon = "6C89FF", Frozen = "B7E5FB", Radioactive = "9CED2C", Prismatic = "70FFFF" } } },
 	},
-	base = { model = "PlayerBase", ref = { mesh = "Ground_2", center = { 7, 11.5, 98 }, size = { 212, 33, 196 } }, ground = 4 },
-	pads = {
-		{ x = -68.9365, z = 71.8446, yaw = -100, stand = { model = "TankStand1", ref = { mesh = "Ground_1", center = { 0, 0, 12 }, size = { 46, 2, 56 } } } },
-		{ x = -60.6218, z = 119, yaw = -60, stand = { model = "TankStand2", ref = { mesh = "Ground_1", center = { 0, 0, 12 }, size = { 46, 2, 56 } } } },
-		{ x = -23.9414, z = 149.7785, yaw = -20, stand = { model = "TankStand3", ref = { mesh = "Ground_1", center = { 0, 0, 12 }, size = { 46, 2, 56 } } } },
-		{ x = 23.9414, z = 149.7785, yaw = 20, stand = { model = "TankStand4", ref = { mesh = "Ground_1", center = { 0, 0, 12 }, size = { 46, 2, 56 } } } },
-		{ x = 60.6218, z = 119, yaw = 60, stand = { model = "TankStand5", ref = { mesh = "Ground_1", center = { 0, 0, 12 }, size = { 46, 2, 56 } } } },
-		{ x = 68.9365, z = 71.8446, yaw = 100, stand = { model = "TankStand6", ref = { mesh = "Ground_1", center = { 0, 0, 12 }, size = { 46, 2, 56 } } } },
+	hub = {
+		{ model = "Hub1", ref = { mesh = "Ground_1", center = { -79, 5.5, 45 }, size = { 158, 21, 138 } } },
+		{ model = "Hub2", ref = { mesh = "Ground_1", center = { -79, -1, 186.5 }, size = { 158, 8, 145 } } },
+		{ model = "Hub3", ref = { mesh = "Ground_1", center = { 79, 5.5, 37 }, size = { 158, 21, 154 } } },
+		{ model = "Hub4", ref = { mesh = "Ground_1", center = { 77, -1, 187 }, size = { 154, 8, 146 } } },
 	},
-	spots = {
-		robux = { x = -47.7399, z = 32.8052, yaw = -137, stand = { model = "RobuxSpot", ref = { mesh = "Ground_1", center = { 0, 10.5, 10.5 }, size = { 40, 23, 29 } } }, item = { 0, 5, 11 } },
-		training = { x = 47.7399, z = 32.8052, yaw = 137, stand = { model = "TrainingSpot", ref = { mesh = "Ground_1", center = { 0, 10, 10.5 }, size = { 40, 24, 29 } } }, stations = { { -12, 0, 7 }, { 0, 0, 7 }, { 12, 0, 7 } } },
+	ground = 4,
+	-- places in every plot, relative to its tank
+	yard = { item = { 20, 5, -15 }, station = { -20, 0, -15 }, upgrade = { 4.5, 1, -9.5 }, collect = { -4.5, 1, -9.5 } },
+	pads = {
+		{ x = -88.4684, z = 40.0537, yaw = -125, stand = { model = "Plot1", ref = { mesh = "Ground_1", center = { 0, 1.5, 4.5 }, size = { 62, 7, 75 } } } },
+		{ x = -104.32, z = 129.9525, yaw = -75, stand = { model = "Plot2", ref = { mesh = "Ground_1", center = { 0, 1.5, 4.5 }, size = { 62, 7, 75 } } } },
+		{ x = -45.6428, z = 199.8812, yaw = -25, stand = { model = "Plot3", ref = { mesh = "Ground_1", center = { 0, 1.5, 4.5 }, size = { 62, 7, 75 } } } },
+		{ x = 45.6428, z = 199.8812, yaw = 25, stand = { model = "Plot4", ref = { mesh = "Ground_1", center = { 0, 1.5, 4.5 }, size = { 62, 7, 75 } } } },
+		{ x = 104.32, z = 129.9525, yaw = 75, stand = { model = "Plot5", ref = { mesh = "Ground_1", center = { 0, 1.5, 4.5 }, size = { 62, 7, 75 } } } },
+		{ x = 88.4684, z = 40.0537, yaw = 125, stand = { model = "Plot6", ref = { mesh = "Ground_1", center = { 0, 1.5, 4.5 }, size = { 62, 7, 75 } } } },
 	},
 }

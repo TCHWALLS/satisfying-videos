@@ -49,8 +49,8 @@ export function world(canvas) {
     for (const k of ['top', 'low', 'fog', 'a', 'b']) U[k].value.copy(mixK(k, f, i, j));
     const push = Math.max(0, cam.position.distanceTo(focus) - 45); U.near.value = scene.fog.near = n('near') + push; U.far.value = scene.fog.far = n('far') + push; scene.fog.color.copy(U.fog.value); U.t.value = t; U.dark.value = n('dark'); hemi.intensity = 2.15 - .35 * n('dark'); sun.intensity = 2.5 - .5 * n('dark');
     hemi.color.copy(mixK('amb', f, i, j)); hemi.groundColor.copy(mixK('gnd', f, i, j)); sun.color.copy(mixK('sun', f, i, j));
-    const wide = focus.z > 15 ? 135 : 85, sc = sun.shadow.camera; if (sc.right !== wide) { sc.left = sc.bottom = -wide; sc.right = sc.top = wide; sc.updateProjectionMatrix(); } sun.target.position.set(0, 4, focus.z); sun.position.set(-70, 120, focus.z + 75); sky.position.copy(cam.position); key.position.copy(cam.position); key.target.position.copy(focus);
-    segs.forEach((s, q) => { s.root.visible = q >= from && cam.position.z > -(q + 1) * LEN - 25 && cam.position.z - 480 < -q * LEN; });
+    const wide = focus.z > 15 ? 190 : 85, sc = sun.shadow.camera; if (sc.right !== wide) { sc.left = sc.bottom = -wide; sc.right = sc.top = wide; sc.near = wide > 85 ? -150 : 1; sc.far = wide > 85 ? 480 : 320; sc.updateProjectionMatrix(); } sun.target.position.set(0, 4, focus.z); sun.position.set(-70, 120, focus.z + 75); sky.position.copy(cam.position); key.position.copy(cam.position); key.target.position.copy(focus);
+    segs.forEach((s, q) => { s.root.visible = q >= from && cam.position.z > -(q + 1) * LEN - 25 && cam.position.z - 700 < -q * LEN; });
     P.render(scene, cam, subject);
   };
   return { R, scene, cam, render, size, addZone, segs };

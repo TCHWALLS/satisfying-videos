@@ -109,12 +109,11 @@ if dataModule then
 			model.Parent = store
 		end
 	end
-	template(TankData.base, true)
+	for _, info in TankData.hub do
+		template(info, true)
+	end
 	for _, pad in TankData.pads do
 		template(pad.stand, true)
-	end
-	for _, spot in TankData.spots do
-		template(spot.stand, true)
 	end
 	for _, info in TankData.levels do
 		template(info, false)

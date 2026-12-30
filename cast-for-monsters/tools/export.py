@@ -60,7 +60,7 @@ def glb(path, prims, png):
 
 CORNERS = {0: (1, 2), 1: (0, 2), 2: (0, 1)}
 def export(m, out, creature, textures=True, ATLAS=1024):
-    Q = m.quads(True, not creature).astype(int); p, d, size, ao, col, part = Q[:, :3], Q[:, 3], Q[:, 4], Q[:, 5], Q[:, 6], Q[:, 7]; ax = d >> 1
+    Q = m.quads(True, m.name.startswith('Hub') and 'floor' or not creature).astype(int); p, d, size, ao, col, part = Q[:, :3], Q[:, 3], Q[:, 4], Q[:, 5], Q[:, 6], Q[:, 7]; ax = d >> 1
     swap = (ax == 0) & True; ao = np.where(swap, (ao & 5) | (ao >> 3 & 1) << 1 | (ao >> 1 & 1) << 3, ao)          # corner bits -> uv order
     glow = np.array([False]+[g for _, g in m.pal[1:]])[col]; band = (np.floor((p@np.array([.9, .9, .5]))/7).astype(int) % 8)//2*2 if creature else np.zeros(len(Q), int)
     # atlas: one big tile (2x2 studs) per colour and rainbow band, neighbours in similar colours, so mipmaps stay clean.
@@ -95,9 +95,9 @@ def export(m, out, creature, textures=True, ATLAS=1024):
     return info, tot, len(prims), rig, glows, px
 
 def job(a):
-    kind, i = a; m = creatures.ALL[i][2]() if kind == 'c' else zones.ALL[i]() if kind == 'z' else base.TANKS[i]().finish() if kind == 't' else base.MINIS[i]() if kind == 'm' else base.PLOT[i]().finish()
-    out = f"{ROOT}/roblox/{dict(c='creatures', z='zones').get(kind, 'base')}"; info, tri, n, rig, glows, px = export(m, out, not (kind == 'z' or a == ('b', 0)), kind in 'cm', 512 if kind == 'm' else 1024)
-    os.makedirs(f'{ROOT}/viewer/data', exist_ok=True); P = pack(m, m.quads(True, kind == 'z' or a == ('b', 0))); P['lo'] = [float(v) for v in m.lo]; x = {k: getattr(m, k) for k in ('panes', 'swim', 'len') if hasattr(m, k)}; P.update(x); json.dump(P, open(f'{ROOT}/viewer/data/{m.name}.json', 'w'), separators=(',', ':'))
+    kind, i = a; m = creatures.ALL[i][2]() if kind == 'c' else zones.ALL[i]() if kind == 'z' else base.TANKS[i]().finish() if kind == 't' else base.MINIS[i]() if kind == 'm' else base.PLOT[i]()
+    out = f"{ROOT}/roblox/{dict(c='creatures', z='zones').get(kind, 'base')}"; info, tri, n, rig, glows, px = export(m, out, not (kind == 'z' or (kind == 'b' and i < 4)), kind in 'cm', 512 if kind == 'm' else 1024)
+    os.makedirs(f'{ROOT}/viewer/data', exist_ok=True); P = pack(m, m.quads(True, 'floor' if kind == 'b' and i < 4 else kind == 'z')); P['lo'] = [float(v) for v in m.lo]; x = {k: getattr(m, k) for k in ('panes', 'swim', 'len') if hasattr(m, k)}; P.update(x); json.dump(P, open(f'{ROOT}/viewer/data/{m.name}.json', 'w'), separators=(',', ':'))
     return kind, i, m.name, rig, info, int((m.G > 0).sum()), tri, n, glows, px, x
 
 def lua(v, ind='\t'):
@@ -125,5 +125,5 @@ if __name__ == '__main__':
         if k == 't': T.append('\t\t'+lua(dict(model=name, name=base.LEVELS[i][0], cost=int(base.LEVELS[i][1]), capacity=i+3, ref=ref(info), swim=x['swim'], panes=x['panes']))+',')
     T += ['\t},', '\tfish = {']; T += [f"\t\t{name[:-5]} = {lua(dict(model=name, length=round(x['len'], 3), ref=ref(info), glow={}))},".replace('glow = {  }', 'glow = { '+', '.join(f'["{h}"] = {lua(q)}' for h, q in glows.items())+' }') for k, i, name, rig, info, nb, tri, n, glows, px, x in R if k == 'm']
     SR = {q[2]: dict(model=q[2], ref=ref(q[4])) for q in R if q[0] == 'b'}; full = lambda p: dict(p, stand=SR[p['stand']])
-    T += ['\t},', '\tbase = '+lua(dict(model='PlayerBase', ref=[ref(q[4]) for q in R if q[0] == 'b'][0], ground=base.GROUND))+',', '\tpads = {']+['\t\t'+lua(full(p))+',' for p in base.PADS]+['\t},', '\tspots = {']+[f'\t\t{k} = {lua(full(p))},' for k, p in base.SPOTS.items()]+['\t},', '}']; open(f'{ROOT}/roblox/scripts/TankData.luau', 'w').write('\n'.join(T)+'\n')
-    json.dump(dict(pads=base.PADS, spots=base.SPOTS, ground=base.GROUND, levels=base.LEVELS), open(f'{ROOT}/viewer/data/base.json', 'w'))
+    T += ['\t},', '\thub = {']+['\t\t'+lua(dict(model=q[2], ref=ref(q[4])))+',' for q in R if q[0] == 'b' and q[1] < 4]+['\t},', f'\tground = {base.GROUND},', '\t-- places in every plot, relative to its tank', '\tyard = '+lua(base.YARD)+',', '\tpads = {']+['\t\t'+lua(full(p))+',' for p in base.PADS]+['\t},', '}']; open(f'{ROOT}/roblox/scripts/TankData.luau', 'w').write('\n'.join(T)+'\n')
+    json.dump(dict(pads=base.PADS, yard=base.YARD, hub=[f'Hub{i+1}' for i in range(4)], ground=base.GROUND, levels=base.LEVELS), open(f'{ROOT}/viewer/data/base.json', 'w'))
