@@ -83,7 +83,8 @@ function CatchAnimator.start(creature, hook, hand, scale)
 	local rig = Animator.setup(model)
 	local action, started, finished = "restless", os.clock(), nil
 	local clock, shownSize, connection = 0, 1, nil
-	local show = { model = model }
+	local show = { model = model, sink = 0 } -- sink: 0 at the surface, 1 fully under
+	local mouthAt = nil
 
 	local function run()
 		if action == "restless" then
@@ -110,7 +111,11 @@ function CatchAnimator.start(creature, hook, hand, scale)
 		end
 		local placed = table.clone(s)
 		placed[7] = shownSize
-		Animator.place(rig, CatchAnimator.place(data.box, placed, hook, hand, scale), clock, s[8], s[9])
+		local box = data.box
+		local under = Vector3.new(0, -show.sink * box[5] * scale * 1.1, 0)
+		local at = CatchAnimator.place(box, placed, hook + under, hand + under, scale)
+		mouthAt = (at * CFrame.new(Vector3.new(box[1], box[2], box[3] - box[6] / 2) * scale * shownSize)).Position
+		Animator.place(rig, at, clock, s[8], s[9])
 		if finished and t >= length then
 			local done = finished
 			finished = nil
@@ -121,6 +126,10 @@ function CatchAnimator.start(creature, hook, hand, scale)
 	function show.play(name, done)
 		action, started, finished = name, os.clock(), done
 		return CatchAnimator.time(run())
+	end
+	-- where the line meets the fish
+	function show.mouth()
+		return mouthAt
 	end
 	-- seconds into the break-off at which the line snaps
 	function show.snap()

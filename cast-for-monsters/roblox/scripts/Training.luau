@@ -2,7 +2,10 @@
 --   train in your circle (tapping doubles it), level up the training zone, buy rods, rebirth, time the cast.
 --
 --   Training.charge = function(player, cost) return true end -- your money system
---   Training.add(player, stationCFrame, function(level) end) -- called when the zone levels up
+--   Training.multiplier = function(player) return 1 end      -- passes and boosts
+--   Training.anywhere = function(player) return false end    -- trains outside the circle too
+--   Training.busy = function(player) return false end        -- has a fish on the line
+--   Training.add(player, stationCFrame, function(level) end, saved) -- called when the zone levels up; saved is the profile, or nil
 --   Training.Landed.Event:Connect(function(player, distance, zone, timing) end) -- start the catch here
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +23,14 @@ Training.charge = function()
 	return false
 end
 
+Training.multiplier = function()
+	return 1
+end
+Training.anywhere = function()
+	return false
+end
+Training.busy = Training.anywhere
+
 local remotes = Instance.new("Folder")
 remotes.Name = "CastRemotes"
 for _, name in { "Tap", "Cast", "State", "Landed" } do
@@ -36,9 +47,15 @@ local function position(player)
 	return root and root.Position
 end
 
+-- Power a second right now, before tapping
+function Training.gain(player)
+	local p = profiles[player]
+	return Casting.gain(p.gym, p.rebirths) * Training.multiplier(player)
+end
+
 local function push(player)
 	local p = profiles[player]
-	remotes.State:FireClient(player, { power = p.power, gym = p.gym, rod = p.rod, rebirths = p.rebirths, training = p.training })
+	remotes.State:FireClient(player, { power = p.power, gym = p.gym, rod = p.rod, rebirths = p.rebirths, best = p.best, training = p.training, gain = Training.gain(player) })
 end
 
 local function equip(player)
@@ -68,8 +85,12 @@ local function equip(player)
 	rod.Parent = player.Character
 end
 
-function Training.add(player, station, onGym)
-	profiles[player] = { power = 1, gym = 1, rod = 1, rebirths = 0, best = 1, taps = 0, castAt = 0, training = false, station = station.Position, onGym = onGym }
+function Training.add(player, station, onGym, saved)
+	local p = saved or { power = 1, gym = 1, rod = 1, rebirths = 0, best = 1 }
+	profiles[player] = setmetatable({ taps = 0, castAt = 0, training = false, station = station.Position, onGym = onGym }, {
+		__index = p, -- progress lives in the saved table, the rest only in this session
+		__newindex = p,
+	})
 	player.CharacterAdded:Connect(function()
 		equip(player)
 	end)
@@ -134,8 +155,8 @@ function Training.tick(player)
 	p.taps = 0
 	p.training = at ~= nil and (Vector3.new(at.X, 0, at.Z) - Vector3.new(p.station.X, 0, p.station.Z)).Magnitude <= CIRCLE
 	player:SetAttribute("Training", p.training and p.gym or nil) -- TrainingAnimator plays the exercise
-	if p.training then
-		p.power = p.power + Casting.gain(p.gym, p.rebirths) * (1 + taps * CastData.tap)
+	if p.training or Training.anywhere(player) then
+		p.power = p.power + Training.gain(player) * (1 + (p.training and taps or 0) * CastData.tap)
 	end
 	p.best = math.max(p.best, Casting.zoneAt(Casting.distance(Casting.strength(p.power, p.rod))))
 	push(player)
@@ -147,7 +168,7 @@ function Training.cast(player, offset)
 	if not p or not at or type(offset) ~= "number" or offset ~= offset then
 		return nil
 	end
-	if (at - Training.lane.Position).Magnitude > LANE_RANGE or os.clock() - p.castAt < COOLDOWN then
+	if (at - Training.lane.Position).Magnitude > LANE_RANGE or os.clock() - p.castAt < COOLDOWN or Training.busy(player) then
 		return nil
 	end
 	p.castAt = os.clock()

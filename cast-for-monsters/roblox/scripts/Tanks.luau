@@ -7,6 +7,7 @@
 --   Tanks.setGym(hub, slot, 3)                     -- training zone level
 --   Tanks.addFish(hub, slot, "Megalodon", "Golden") -- returns nil when the tank is full
 --   Tanks.removeFish(hub, slot, fishModel)
+--   Tanks.show(hub, slot, { { "Tuna", "Golden" }, ... })  -- makes the tank hold exactly these
 --   Tanks.place(hub, slot, "station")              -- CFrame of that player's training circle
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,17 +42,21 @@ local function pane(info, cf, parent)
 end
 
 -- Tells every client how many fish share the tank, so they stay evenly spaced.
+local fit
 local function renumber(tank)
 	for i, fish in tank.fish do
 		fish:SetAttribute("Index", i - 1)
 		fish:SetAttribute("Count", #tank.fish)
+		fit(tank, fish)
 	end
 end
 
-local function fit(tank, fish)
+-- More fish than the tank was built for (Bigger Tank, special fish) swim a little smaller, so nobody bumps into anybody.
+function fit(tank, fish)
 	local swim = Tanks.Levels[tank.level].swim
 	local info = TankData.fish[fish:GetAttribute("Creature")]
-	fish:ScaleTo(swim.fish / info.length)
+	local tight = math.min(1, Tanks.Levels[tank.level].capacity / math.max(1, #tank.fish))
+	fish:ScaleTo(swim.fish * tight / info.length)
 	fish:SetAttribute("Level", tank.level)
 	fish:SetAttribute("Tank", tank.cframe)
 	fish:PivotTo(tank.cframe * CFrame.new(0, (swim.lo[2] + swim.hi[2]) / 2, (swim.lo[3] + swim.hi[3]) / 2))
@@ -108,7 +113,7 @@ function Tanks.release(hub, slot)
 	if tank.model then
 		tank.model:Destroy()
 	end
-	tank.model, tank.owner, tank.level = nil, nil, 0
+	tank.model, tank.owner, tank.level, tank.extra = nil, nil, 0, nil
 	Tanks.setGym(hub, slot, 1)
 end
 
@@ -150,7 +155,7 @@ end
 function Tanks.setLevel(hub, slot, level)
 	local tank = hub.tanks[slot]
 	local info = Tanks.Levels[level]
-	if not info or #tank.fish > info.capacity then
+	if not info or #tank.fish > info.capacity + (tank.extra or 0) then
 		return false
 	end
 	if tank.model then
@@ -171,7 +176,7 @@ function Tanks.setLevel(hub, slot, level)
 end
 
 function Tanks.capacity(hub, slot)
-	return Tanks.Levels[hub.tanks[slot].level].capacity
+	return Tanks.Levels[hub.tanks[slot].level].capacity + (hub.tanks[slot].extra or 0)
 end
 
 local function clone(creature, mutation)
@@ -207,11 +212,38 @@ function Tanks.addFish(hub, slot, creature, mutation)
 	end
 	local fish = clone(creature, mutation)
 	table.insert(tank.fish, fish)
-	fit(tank, fish)
 	renumber(tank)
 	fish.Parent = hub.folder
 	CollectionService:AddTag(fish, "TankFish")
 	return fish
+end
+
+-- Makes the tank hold exactly these fish, keeping the models that are already right.
+function Tanks.show(hub, slot, list)
+	local tank = hub.tanks[slot]
+	tank.extra = math.max(0, #list - Tanks.Levels[tank.level].capacity)
+	local spare = table.clone(tank.fish)
+	local missing = {}
+	for _, want in list do
+		local found = nil
+		for i, fish in spare do
+			if fish:GetAttribute("Creature") == want[1] and fish:GetAttribute("Mutation") == (want[2] or "None") then
+				found = i
+				break
+			end
+		end
+		if found then
+			table.remove(spare, found)
+		else
+			table.insert(missing, want)
+		end
+	end
+	for _, fish in spare do
+		Tanks.removeFish(hub, slot, fish)
+	end
+	for _, want in missing do
+		Tanks.addFish(hub, slot, want[1], want[2])
+	end
 end
 
 function Tanks.removeFish(hub, slot, fish)

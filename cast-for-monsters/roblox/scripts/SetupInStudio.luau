@@ -1,13 +1,11 @@
 -- Paste into Studio's Command Bar after importing the .glb files into Workspace
 -- and putting RigData in ReplicatedStorage. Safe to run again after importing more.
--- Anchors everything, makes the glowing bricks Neon, lines the five zones up,
--- adds the water, the black outline and the bloom, and tags creatures so PlayCreatures animates them.
-local CollectionService = game:GetService("CollectionService")
-local ZONES = { "Zone1_Shallows", "Zone2_CoralReef", "Zone3_KelpForest", "Zone4_DeepBlue", "Zone5_ShipwreckGraveyard" }
-local CREATURES = { "Shrimp", "BuffCrab", "Clownfish", "Hammerhead", "KelpBass", "KelpDragon", "Tuna", "Megalodon", "RustyPiranha", "GhostKraken" }
-local WATER = { "25E0F0", "2FF0D8", "22C98A", "1450E8", "1FA08C" }
+-- Anchors everything, makes the glowing bricks Neon, lines the ten zones up,
+-- adds the water, the black outline and the bloom, and stores every creature in ReplicatedStorage.Creatures.
+local WATER = { "25E0F0", "2FF0D8", "22C98A", "1450E8", "1FA08C", "5FD0F8", "8AE01F", "FFA01F", "2FE0D0", "6A3BF0" }
 local LENGTH = 150
 local RigData = require(game:GetService("ReplicatedStorage"):WaitForChild("RigData"))
+local ZONES = RigData._order
 
 -- Rescales an import to its designed size, using one mesh whose real size is known.
 local function fixScale(model, meshName, size)
@@ -66,8 +64,11 @@ for i, name in ZONES do
 		water.Parent = zone
 	end
 end
-for _, name in CREATURES do
-	local model = workspace:FindFirstChild(name)
+local creatures = game:GetService("ReplicatedStorage"):FindFirstChild("Creatures") or Instance.new("Folder")
+creatures.Name = "Creatures"
+creatures.Parent = game:GetService("ReplicatedStorage")
+for name in RigData do
+	local model = string.sub(name, 1, 1) ~= "_" and workspace:FindFirstChild(name)
 	if model and not model:GetAttribute("Creature") then
 		prepare(model, false)
 		for _, info in RigData[name].meshes do
@@ -83,7 +84,7 @@ for _, name in CREATURES do
 		outline.DepthMode = Enum.HighlightDepthMode.Occluded
 		outline.Parent = model
 		model:SetAttribute("Creature", name)
-		CollectionService:AddTag(model, "Creature")
+		model.Parent = creatures
 	end
 end
 
@@ -126,6 +127,9 @@ if dataModule then
 		template(info, false)
 	end
 	for _, info in CastData.rods do
+		template(info, false)
+	end
+	for _, info in require(ReplicatedStorage:WaitForChild("ShopData")).icons do
 		template(info, false)
 	end
 	local MoveData = require(ReplicatedStorage:WaitForChild("MoveData"))

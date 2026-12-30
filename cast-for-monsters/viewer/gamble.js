@@ -1,4 +1,4 @@
-// The catch: reel in or let it swim. Same rules as roblox/scripts/Catch.luau; the numbers come from tools/catch.py
+// The catch: reel in or let it swim. Same rules as roblox/scripts/CatchRules.luau; the numbers come from tools/catch.py
 export function odds(C, round, omen) { const ch = C.omen[omen].change, loss = Math.min(95, C.loss[round] + (ch.loss || 0)), k = (100 - loss) / 100, o = { loss }; for (const q of ['grow', 'mutate', 'eaten']) o[q] = k * (ch[q] ?? C.swim[q]); return o; }
 export function pick(list, key, rng) { const all = list.reduce((a, b) => a + b[key], 0); let q = rng() * all; for (let i = 0; i < list.length; i++) if ((q -= list[i][key]) < 0) return i; return list.length - 1; }
 const some = (L, rng) => L[Math.floor(rng() * L.length)];

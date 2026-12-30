@@ -56,14 +56,19 @@ function Casting.rebirthZone(rebirths)
 	return CastData.rebirth.first + rebirths
 end
 
-local UNITS = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx" }
+local UNITS = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc" }
 function Casting.short(n)
 	local i = 1
-	while n >= 1000 and i < #UNITS do
+	while n >= 999.95 and i < #UNITS do
 		n = n / 1000
 		i = i + 1
 	end
-	return (string.format(n >= 100 and "%.0f" or "%.1f", n):gsub("%.0$", "")) .. UNITS[i]
+	if n >= 100 or (i == 1 and n >= 10) then
+		return string.format("%.0f", math.floor(n + 1e-6)) .. UNITS[i]
+	elseif i > 1 then
+		return (string.format("%.1f", n):gsub("%.0$", "")) .. UNITS[i]
+	end
+	return (string.format("%.2f", math.floor(n * 100 + 1e-6) / 100):gsub("%.?0+$", ""))
 end
 
 return Casting

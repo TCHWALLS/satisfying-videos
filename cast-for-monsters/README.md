@@ -1,52 +1,85 @@
-# Cast for Monsters: zones 1-5
+# Cast for Monsters
 
-Stud-voxel models for the Roblox game: five zones and ten creatures (one common and one
-headliner per zone), generated from code so any of them can be changed and rebuilt.
+A Roblox game: train your cast, fly the bobber down a 1,500 stud lane, hook something, then choose:
+**reel it in, or let it swim** and risk losing it for something bigger. Ten zones, 110 creatures, six players a server.
+Everything (models, animations, numbers, screen, shop) is generated from code, so all of it can be changed and rebuilt.
 
-| Zone | Common | Headliner |
+**Not yet run in Roblox Studio.** The scripts have been run together in a simulated Roblox engine, and the models checked as files.
+Import one creature first to check size and colours before importing the rest.
+
+## Creatures
+
+| Zone | Common | Uncommon | Rare | Epic | Legendary | Secret |
+|---|---|---|---|---|---|---|
+| 1 Shallows | Shrimp, Sardine, Hermit Crab | Pufferfish, Seagull | Stingray, Sea Turtle | Barracuda, Sand Shark | Buff Crab | Sandcastle King |
+| 2 Coral Reef | Clownfish, Seahorse, Starfish | Parrotfish, Lionfish | Moray Eel, Octopus | Reef Shark, Giant Clam | Hammerhead | Living Reef |
+| 3 Kelp Forest | Kelp Bass, Sea Snail, Urchin | Otter, Garibaldi | Leopard Shark, Seal | Sea Lion, Giant Sea Bass | Great White | Kelp Dragon |
+| 4 Deep Blue | Tuna, Squid, Mackerel | Swordfish, Dolphin | Marlin, Manta Ray | Orca, Giant Squid | Blue Whale | Megalodon |
+| 5 Shipwreck Graveyard | Rusty Piranha, Bonefish, Barnacle Crab | Anchor Eel, Cannon Crab | Treasure Mimic, Ghost Shark | Skeleton Whale, Pirate Octopus | Ghost Kraken | The Living Ship |
+| 6 Frozen Sea | Ice Cod, Penguin, Snow Crab | Narwhal, Walrus | Polar Bear, Icicle Shark | Yeti Crab, Frost Orca | Mammoth Whale | Iceberg Titan |
+| 7 Toxic Tide | Three-Eyed Fish, Sludge Eel, Barrel Crab | Glow Jelly, Mutant Frog | Two-Headed Shark, Acid Ray | Slime Whale, Reactor Turtle | Hydra Shark | Patient Zero |
+| 8 Lava Ocean | Ember Fish, Coal Crab, Ash Eel | Lava Jelly, Magma Ray | Obsidian Turtle, Flame Shark | Volcano Crab, Inferno Whale | Magma Leviathan | Core Eater |
+| 9 Sunken Atlantis | Marble Fish, Coin Crab, Temple Eel | Trident Fish, Royal Seahorse | Statue Shark, Golden Turtle | Siren, Minotaur Crab | Temple Colossus | The Drowned God |
+| 10 Space Tide | Star Fry, Moon Crab, Comet Eel | UFO Jelly, Astro Seal | Nebula Ray, Meteor Shark | Saturn Whale, Black Hole Angler | Galaxy Kraken | Planet Eater |
+
+Rarity chances: Common 60%, Uncommon 25%, Rare 10%, Epic 4%, Legendary 0.9%, Secret 0.1%.
+Every creature has its own bite, its own way of breaking the line and its own reel-in.
+
+## The catch
+
+Each round of "let it swim" shows the real odds before the player chooses. The server rolls exactly those odds (`CatchRules.luau`).
+
+- Chance of losing it, round 1 to 6: 10%, 20%, 30%, 40%, 50%, 60%. After that it has to be reeled in.
+- If it stays, it can grow (16%), mutate (4%) or be eaten by a fish one rarity higher (2.5%). Signs in the water change these.
+- No answer in 12 seconds reels it in, so looking away never loses a fish. Leaving the game keeps it too.
+- A full tank swaps out its weakest fish if the new one earns more.
+
+## Shop
+
+Every price is under 200 Robux. Nothing is random, nothing changes the odds of a catch, there are no countdown offers, and every zone can be reached without paying.
+
+| Forever (game pass) | Robux | What it does |
 |---|---|---|
-| 1 Shallows | Shrimp | Buff Crab (Legendary) |
-| 2 Coral Reef | Clownfish | Hammerhead (Legendary) |
-| 3 Kelp Forest | Kelp Bass | Kelp Dragon (Secret) |
-| 4 Deep Blue | Tuna | Megalodon (Secret) |
-| 5 Shipwreck Graveyard | Rusty Piranha | Ghost Kraken (Legendary) |
+| Starter Pack (`Starter`) | 49 | A Big Golden Clownfish and $5K to begin with |
+| Auto Train (`AutoTrain`) | 79 | Gain Power anywhere, not only in your training zone |
+| Bigger Tank (`TankSpace`) | 99 | Room for 3 more fish at every tank level |
+| Double Power (`DoublePower`) | 149 | Training gives twice the Power, forever |
+| Double Cash (`DoubleCash`) | 149 | Your fish earn twice the cash, forever |
+| VIP (`VIP`) | 199 | 25% more cash, a gold name tag and a gold bobber |
+| Rainbow Shrimp (`RainbowShrimp`) | 99 | Always earns as much as your best fish. Takes no tank space |
+| Golden Kelp Dragon (`GoldenDragon`) | 199 | Always earns as much as your best fish. Takes no tank space |
 
-## Put them in Roblox Studio
-Tested outside Studio only (file validity, mesh limits, animation maths). Import one creature first.
+| Boost (developer product) | Robux | What it does |
+|---|---|---|
+| Stack of Cash (`Cash1`) | 25 | 1 hour of what your tank earns |
+| Pile of Cash (`Cash2`) | 75 | 4 hours of what your tank earns |
+| Mountain of Cash (`Cash3`) | 149 | 10 hours of what your tank earns |
+| Power Snack (`Power1`) | 25 | 1 hour of training, right away |
+| Power Feast (`Power2`) | 75 | 4 hours of training, right away |
+| Beach Party (`Party`) | 49 | Double Power for everyone on the server for 15 minutes |
 
-1. **Import** with Avatar/Home tab > Import 3D. Pick a `.glb` from `roblox/creatures` or `roblox/zones`.
-   Set the scale unit to **Stud**, and keep meshes separate (do not merge). Shrimp should be about 5 studs long.
-   Leave the models named as they are, directly in Workspace.
-2. **Add scripts** from `roblox/scripts`: `RigData`, `CreatureAnimator` and `Mutations` as ModuleScripts in
-   ReplicatedStorage, `PlayCreatures` and `ZoneMood` as LocalScripts in StarterPlayerScripts.
-3. **Run setup**: paste `SetupInStudio.luau` into the Command Bar once. It anchors parts, turns glow blocks Neon,
-   lines the zones up, adds water, the black outline (Highlight), bloom and saturated lighting, and tags the creatures. Press Play and they move.
-4. **Mutations**: upload `roblox/textures/*.png`, then put the asset ids in `Mutations.luau`.
+## Put it in Roblox Studio
 
-To move a creature, move its PrimaryPart. The animator makes every other part follow on each client.
+1. **Import** every `.glb` in `roblox/zones`, `roblox/creatures` and `roblox/base` with the 3D Importer. Scale unit **Stud**, meshes kept
+   separate (do not merge), names unchanged, directly in Workspace. A Shrimp should be about 9 studs long.
+2. **ReplicatedStorage**, as ModuleScripts: `RigData`, `RigZone1` to `RigZone10`, `CreatureAnimator`, `CatchMoves`, `CatchData`, `CatchRules`,
+   `CatchAnimator`, `Mutations`, `TankData`, `CastData`, `MoveData`, `Casting`, `ShopData`, `ShopIds`, `GameUI`.
+3. **ServerScriptService**: `Tanks`, `Training`, `Catch`, `Profiles`, `Shop` as ModuleScripts, and `Game` as a Script.
+4. **StarterPlayerScripts**, as LocalScripts: `CastClient`, `TankFish`, `TrainingAnimator`, `ZoneMood`.
+5. **Run setup**: paste `SetupInStudio.luau` into the Command Bar once. It sizes and places the zones, adds water, glow, outlines and lighting,
+   and moves creatures to `ReplicatedStorage.Creatures` and everything else to `ReplicatedStorage.Models`.
+6. **Game settings**: server size 6, avatar type R15, StreamingEnabled on, and "Enable Studio Access to API Services" on so saving works in Studio.
+7. **Shop ids**: create the passes and products above in the Creator Dashboard at the prices shown, then paste their ids into `ShopIds`.
+   Until an id is filled in, buying that item in Studio gives it for free so it can be tested, and does nothing in the live game.
+8. **Mutation colours** (optional): upload `roblox/textures/*.png` and put the asset ids in `Mutations.luau` (big creatures) and `Tanks.Textures` (tank fish).
+   Without them only the glowing parts change colour.
 
-## Style rules
-- Every model is one grid of cubes, one stud per face. `tools/vox.py` refuses to build a model unless all its
-  blocks form a single connected piece and every animated part touches its parent. Joints overlap inside the body
-  so bending never opens a gap.
-- Corner shading is stored as vertex colour. If Studio drops it on import, the models still look right, just flatter.
+Progress is saved every 90 seconds, on leaving and after each purchase. A save is locked to one server at a time.
 
-## Performance
-Creatures are 13K-76K triangles and zones 159K-221K. That suits display pens, not hundreds on screen at once.
-Leave RenderFidelity on Automatic, and turn on StreamingEnabled for the zones. Roblox also limits how many Highlights
-show at once, so only outline creatures near the player once pens fill up.
+## Player plots
 
-## Change a model
-`tools/vox.py` is the sculpting kit, `tools/creatures.py` and `tools/zones.py` are the models.
-Needs Python with numpy and Pillow: `python3 tools/export.py` rebuilds everything in about 25 seconds.
-To see the viewer locally, serve this folder (`python3 -m http.server`) and open `/viewer/`.
-
-## Player plots: six players, one tank each, ten levels
-
-Each server has one hub: six player plots on a wide ring around the lane entrance, open in the middle.
-Every plot has its own tank at the back, a shop pedestal for a paid item front left, a training circle front right, and upgrade and collect pads between them.
-`roblox/base/` holds the ground (`Hub1` to `4`), the plots (`Plot1` to `6`), the tanks (`Tank1` to `10`), and a light `*_Mini` version of each creature.
-A tank holds level + 2 fish: 3 at level 1, 12 at level 10 (72 fish on a fully maxed server).
+One hub per server: six plots on a wide ring around the lane entrance. Each has its tank at the back, a pedestal for the Golden Kelp Dragon front left,
+and its own training zone front right. A tank holds level + 2 fish.
 
 | Level | Tank | Holds | Cost |
 |---|---|---|---|
@@ -60,19 +93,6 @@ A tank holds level + 2 fish: 3 at level 1, 12 at level 10 (72 fish on a fully ma
 | 8 | Shipwreck Tank | 10 | $1Qa |
 | 9 | Kraken's Grip | 11 | $100Qa |
 | 10 | Monster Pond | 12 | $8Qi |
-
-Setup, on top of the steps above:
-
-1. Import every `.glb` in `roblox/base/` with the 3D Importer. Set the server size to 6 players.
-2. Add `TankData`, `CastData`, `MoveData` and `Casting` as ModuleScripts in ReplicatedStorage, then run `SetupInStudio.luau`. It moves the models to `ReplicatedStorage.Models`.
-3. Add `Tanks` and `Training` as ModuleScripts in ServerScriptService, `BaseDemo` as a Script beside them, and `TankFish`, `CastClient` and `TrainingAnimator` as LocalScripts in StarterPlayerScripts.
-4. Press Play. You get the first free plot, three fish, $1M of test cash and an upgrade prompt on your green pad.
-
-Players get a plot when they join and it empties when they leave. `Tanks.place(hub, slot, "station")` gives the position of a player's training circle,
-`"item"` the shop pedestal, `"upgrade"` and `"collect"` the pads. To sell an item, set `OFFER_PRODUCT_ID` in `BaseDemo`; granting it needs your own `ProcessReceipt` handler.
-
-The demo does not save anything. The $ pads do not pay out yet, and a cast ends when the bobber lands: hooking and reeling in a fish is not built. Glass and water are plain Parts made by `Tanks.luau`.
-The fish loops are fitted to each tank during export, so fish do not pass through the scenery or each other. Edit the layout and tanks in `tools/base.py` and every cost in `tools/cast.py`.
 
 ## Casting further
 
@@ -112,4 +132,23 @@ Strength = Power x rod. Strength sets how far a cast flies, and timing the cast 
 
 `python3 tools/cast.py` simulates players and prints how long each zone takes: about 9 minutes to zone 3, an hour to zone 5 and 32 hours to zone 10.
 The exercises are pose keys in `tools/moves.py`, exported for both the viewer and Roblox, so no uploaded animations are needed. They need R15 avatars.
-`Training.Landed` fires on the server when a cast lands: start the catch there.
+
+## Style and performance
+
+- Every model is one grid of cubes. The build fails unless all blocks form a single connected piece, and joints overlap so bending never opens a gap.
+- No mesh is over 20,000 triangles. Zones are up to 221K in total, so keep StreamingEnabled on and RenderFidelity on Automatic.
+
+## Change something
+
+Needs Python with numpy and Pillow. `python3 tools/export.py` rebuilds everything in about a minute; `python3 tools/export.py data` rebuilds only numbers and lists.
+
+| File in `tools/` | What it holds |
+|---|---|
+| `kit.py`, `vox.py` | sculpting tools |
+| `creatures.py`, `fish1.py`, `fish2.py`, `roster.py` | creatures, and which zone and rarity each has |
+| `zones.py`, `zones2.py` | zones 1 to 5 and 6 to 10 |
+| `bites.py` | every bite, break-off and reel-in |
+| `catch.py`, `cast.py`, `shop.py` | odds, costs and prices |
+| `base.py`, `moves.py`, `icons.py` | plots and tanks, exercises, shop icons |
+
+To play it in a browser, run `python3 -m http.server` in this folder and open `/viewer/`.

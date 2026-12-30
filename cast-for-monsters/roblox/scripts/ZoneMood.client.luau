@@ -8,6 +8,11 @@ local MOODS = {
 	{ clock = 10, haze = "B4F08C", ambient = "98B48C" }, -- Kelp Forest
 	{ clock = 0, haze = "1C2C9E", ambient = "7C84D8" }, -- Deep Blue
 	{ clock = 18.1, haze = "A04A86", ambient = "9480B8" }, -- Shipwreck Graveyard
+	{ clock = 11, haze = "DCF2FF", ambient = "B0C4DC" }, -- Frozen Sea
+	{ clock = 15.5, haze = "A8C83A", ambient = "A0B080" }, -- Toxic Tide
+	{ clock = 18.3, haze = "8A2A1F", ambient = "B07868" }, -- Lava Ocean
+	{ clock = 9.5, haze = "7AE0D4", ambient = "A8C0B8" }, -- Sunken Atlantis
+	{ clock = 0, haze = "3A1A78", ambient = "8C78D0" }, -- Space Tide
 }
 local current = 0
 while true do
