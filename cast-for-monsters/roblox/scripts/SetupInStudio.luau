@@ -1,0 +1,82 @@
+-- Paste into Studio's Command Bar after importing the .glb files into Workspace
+-- and putting RigData in ReplicatedStorage. Safe to run again after importing more.
+-- Anchors everything, makes the glowing bricks Neon, lines the five zones up,
+-- adds the water, and tags creatures so PlayCreatures animates them.
+local CollectionService = game:GetService("CollectionService")
+local ZONES = { "Zone1_Shallows", "Zone2_CoralReef", "Zone3_KelpForest", "Zone4_DeepBlue", "Zone5_ShipwreckGraveyard" }
+local CREATURES = { "Shrimp", "BuffCrab", "Clownfish", "Hammerhead", "KelpBass", "KelpDragon", "Tuna", "Megalodon", "RustyPiranha", "GhostKraken" }
+local WATER = { "2FD3DC", "3FE6CF", "2FAE86", "1C4FD0", "3F7F8C" }
+local LENGTH = 150
+local RigData = require(game:GetService("ReplicatedStorage"):WaitForChild("RigData"))
+
+-- Rescales an import to its designed size, using one mesh whose real size is known.
+local function fixScale(model, meshName, size)
+	local part = model:FindFirstChild(meshName, true)
+	if not part then
+		warn(model.Name .. ": mesh " .. meshName .. " not found. Import with meshes kept separate.")
+		return nil
+	end
+	local ratio = Vector3.new(size[1], size[2], size[3]).Magnitude / part.Size.Magnitude
+	if math.abs(ratio - 1) > 0.01 then
+		model:ScaleTo(model:GetScale() * ratio)
+	end
+	return part
+end
+
+local function prepare(model, collide)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = collide and string.match(p.Name, "^Ground") ~= nil
+			local hex = string.match(p.Name, "_Glow_(%x%x%x%x%x%x)")
+			if hex then
+				p.Material = Enum.Material.Neon
+				p.Color = Color3.fromHex(hex)
+				p.CastShadow = false
+			end
+			if p:IsA("MeshPart") and p.CanCollide then
+				p.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+			end
+		end
+	end
+end
+
+-- Zones: line each one up so it starts where the previous one ends.
+for i, name in ZONES do
+	local zone = workspace:FindFirstChild(name)
+	if zone and not zone:GetAttribute("Placed") then
+		prepare(zone, true)
+		local info = RigData._zones[name]
+		local ground = fixScale(zone, "Ground_1", info.size)
+		if ground then
+			local c = info.center
+			local goal = Vector3.new(c[1], c[2], c[3] - (i - 1) * LENGTH)
+			zone:PivotTo(zone:GetPivot() + (goal - ground.Position))
+		end
+		zone:SetAttribute("Placed", true)
+		local water = Instance.new("Part")
+		water.Name = "Water"
+		water.Size = Vector3.new(60, 0.4, LENGTH)
+		water.Position = Vector3.new(0, -0.2, -(i - 0.5) * LENGTH)
+		water.Anchored = true
+		water.CanCollide = false
+		water.Material = Enum.Material.Glass
+		water.Transparency = 0.35
+		water.Color = Color3.fromHex(WATER[i])
+		water.Parent = zone
+	end
+end
+for _, name in CREATURES do
+	local model = workspace:FindFirstChild(name)
+	if model and not model:GetAttribute("Creature") then
+		prepare(model, false)
+		for _, info in RigData[name].meshes do
+			if info.name == "Body_1" then
+				fixScale(model, "Body_1", info.size)
+			end
+		end
+		model:SetAttribute("Creature", name)
+		CollectionService:AddTag(model, "Creature")
+	end
+end
+print("Cast for Monsters: setup done")
