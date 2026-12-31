@@ -1,0 +1,65 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#000}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>
+<script type=module>
+// Draws the exported meshes/textures. Offline look-check only: this is three.js, not Roblox's renderer.
+import * as T from 'three';
+const q=new URLSearchParams(location.search),W=innerWidth,H=innerHeight;
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setPixelRatio(1);
+r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.85;document.body.append(r.domElement);
+const s=new T.Scene();s.background=new T.Color(0x9fc0d8);
+const sun=new T.DirectionalLight(0xfff0d8,4.2);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.05;s.add(sun,sun.target);
+s.add(new T.HemisphereLight(0xb8d8ff,0xcbb48c,1.25));
+const get=async u=>(await fetch('/out/'+u)).arrayBuffer();
+const texs={};
+async function tex(n){if(texs[n])return texs[n];const o={};for(const [k,key] of [['c','map'],['n','normalMap'],['r','roughnessMap']]){const b=new Uint8Array(await get(n+'_'+k+'.rgba')),z=Math.sqrt(b.length/4);
+ const t=new T.DataTexture(b,z,z);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;if(k=='c')t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;o[key]=t}return texs[n]=o}
+const geo={};
+async function mesh(n){if(geo[n])return geo[n];const b=await get(n+'.mesh'),d=new DataView(b),nv=d.getUint32(0,1),nt=d.getUint32(4,1);const f=new Float32Array(b,8,nv*12),ix=new Uint32Array(b,8+nv*48,nt*3);
+ const g=new T.BufferGeometry(),P=[],N=[],U=[],C=[];const col=new T.Color();for(let i=0;i<nv;i++){const o=i*12;P.push(f[o],f[o+1],f[o+2]);N.push(f[o+3],f[o+4],f[o+5]);U.push(f[o+6],f[o+7]);col.setRGB(f[o+8],f[o+9],f[o+10],T.SRGBColorSpace);C.push(col.r,col.g,col.b)}
+ g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setIndex(new T.BufferAttribute(ix,1));return geo[n]=g}
+async function add(n,t,p=[0,0,0],sc=[1,1,1],rot=[0,0,0],o={}){const tx=t?await tex(t):{};const m=new T.Mesh(await mesh(n),new T.MeshStandardMaterial({...tx,vertexColors:true,side:o.double?T.DoubleSide:T.FrontSide,color:o.color??0xffffff,roughness:1,normalScale:new T.Vector2(1,-1)}));
+ m.position.set(...p);m.scale.set(...sc);m.rotation.set(...rot);m.castShadow=m.receiveShadow=true;s.add(m);return m}
+const cam=new T.PerspectiveCamera(+(q.get('fov')||45),W/H,.02,6000);
+const look=(p,t)=>{cam.position.set(...p);cam.lookAt(...t)};
+async function floor(){const g=new T.PlaneGeometry(200,200);g.rotateX(-Math.PI/2);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*12.5,uv.getY(i)*12.5);const m=new T.Mesh(g,new T.MeshStandardMaterial({...await tex('sand'),color:0xe3cfa9,normalScale:new T.Vector2(1,1)}));m.receiveShadow=true;s.add(m)}
+const v=q.get('view');sun.position.set(-30,34,22);
+const sh=x=>{const c=sun.shadow.camera;c.left=c.bottom=-x;c.right=c.top=x;c.near=1;c.far=300;c.updateProjectionMatrix()};sh(9);
+if(v=='props'){await floor();
+ for(let i=1;i<6;i++)await add('rock'+i,'rock',[-6+i*2.1,.55,-1.5],[.8,.8,.8],[0,i,0]);
+ await add('chopped','fiber',[-4.6,1.7,-4.2]);await add('trunk','fiber',[-1.2,1.05,-4.4],[2,3.4,2],[0,0,Math.PI/2]);await add('half','fiber',[2.3,.35,-4.4],[2,3.4,2],[Math.PI/2,0,Math.PI/2]);
+ await add('stick','fiber',[-3.2,.25,1.4],[.55,3.6,.55],[0,.5,Math.PI/2]);await add('grass','leaf',[4.2,0,.2],[1,1,1],[0,0,0],{double:1});await add('bush','leaf',[5.6,0,-3.4],[1,1,1],[0,0,0],{double:1});
+ await add('nut','fiber',[-.6,.4,1.2],[.45,.45,.45],[.5,0,1]);await add('nutopen','fiber',[.6,.25,1.4],[.45,.45,.45],[.3,0,.2]);
+ await add('shardA','rock',[2.0,.4,1.3],[.55,.55,.55],[0,1.4,0]);await add('shardB','rock',[3.0,.35,1.5],[.55,.55,.55],[0,2.6,0]);await add('shardC','rock',[2.6,.3,2.4],[.55,.55,.55],[0,0,0]);
+ look([.2,4.6,8.2],[.2,.6,-1.4])}
+if(v=='hands'){const c=0xd9a27e;await add('hand_open','skin',[-.75,0,0],[1,1,1],[0,0,0],{color:c});await add('hand_fist','skin',[0,0,0],[1,1,1],[0,0,0],{color:c});
+ const a=await add('hand_grip','skin',[.75,0,0],[1,1,1],[0,0,0],{color:c}),b=await add('gripball','rock',[.75,0,0]);
+ const o2=await add('hand_open','skin',[-.75,-.95,0],[1,1,1],[Math.PI,0,0],{color:c}),o3=await add('hand_grip','skin',[.65,-1.0,-.1],[1,1,1],[Math.PI*.95,.5,0],{color:c}),o4=await add('gripball','rock',[.65,-1.0,-.1],[1,1,1],[Math.PI*.95,.5,0]);
+ sh(3);sun.position.set(-8,14,2);look([0,1.6,-2.4],[0,-.45,-.1])}
+if(v=='palm'){await floor();sh(34);sun.position.set(-60,55,45);
+ const seg=12;let p=new T.Vector3(0,-.6,0);const up=new T.Vector3(0,1,0);let top;for(let i=0;i<seg;i++){const t=i/seg,dir=new T.Vector3(.38*t*1.2,1,.1*t).normalize(),L=3.1;const R=1.45*(1-t*.42)+(i==0?.5:0);const c=p.clone().addScaledVector(dir,L/2);const m=await add('trunk','fiber',[c.x,c.y,c.z],[R,L*1.03,R]);m.quaternion.setFromUnitVectors(up,dir);m.rotateY(i*1.3);p.addScaledVector(dir,L);top=p}
+ for(let i=0;i<22;i++){const m=await add(i>18?'dryfrond':'frond','leaf',[top.x,top.y-.1,top.z],[1,1,1],[0,0,0],{double:1});const e=i>18?-1.15:.95-1.35*(i/19);m.rotation.set(0,0,0);m.rotateY(i*2.399);m.rotateX(e)}
+ look([-14,7,34],[3,17,0])}
+if(v=='beach'){const d=JSON.parse(new TextDecoder().decode(await get('scene.json')));const h=+(q.get('hour')||0),cx=d.cx,cz=d.cz,L=Math.hypot(cx,cz),ox=cx/L,oz=cz/L;
+ await add('ground','sand');await add('far','sand');
+ const sky=h?0xf2c79a:0xa9c9df;s.background=new T.Color(sky);s.fog=new T.FogExp2(sky,.0011);
+ async function fluid(n,t,o){const m=await add(n,null);const g=m.geometry,b=await get(n+'.mesh'),nv=g.attributes.position.count,f=new Float32Array(b,8,nv*12),C=new Float32Array(nv*4);for(let i=0;i<nv;i++){C.set([f[i*12+8],f[i*12+9],f[i*12+10]].map(x=>Math.pow(x,2.2)),i*4);C[i*4+3]=f[i*12+11]}g.setAttribute('color',new T.BufferAttribute(C,4));
+  m.material=new T.MeshStandardMaterial({vertexColors:true,transparent:true,depthWrite:false,roughness:.08,...o});m.castShadow=false;return m}
+ const rb=new Uint8Array(await get('ripple.rgba')),rz=Math.sqrt(rb.length/4),rt=new T.DataTexture(rb,rz,rz);rt.wrapS=rt.wrapT=T.RepeatWrapping;rt.magFilter=T.LinearFilter;rt.minFilter=T.LinearMipmapLinearFilter;rt.generateMipmaps=true;rt.anisotropy=8;rt.needsUpdate=true;
+ const pm=new T.PMREMGenerator(r),es=new T.Scene();es.background=new T.Color(sky);const gl=new T.Mesh(new T.SphereGeometry(50,32,16),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 p;void main(){float y=normalize(p).y;vec3 a=${h?'vec3(1.,.55,.25)':'vec3(.62,.78,.9)'},b=${h?'vec3(.2,.3,.5)':'vec3(.12,.32,.62)'};gl_FragColor=vec4(mix(a,b,smoothstep(0.,.6,y)),1.);}`}));es.add(gl);const env=pm.fromScene(es).texture;
+ const dome=gl.clone();dome.scale.setScalar(70);dome.material=gl.material;dome.position.set(cx,0,cz);s.add(dome);
+ const wo={normalMap:rt,normalScale:new T.Vector2(.55,-.55),envMap:env,envMapIntensity:.9};
+ (await fluid('ocean',0,wo)).renderOrder=1;(await fluid('sea_water',0,wo)).renderOrder=2;const ft=await tex('foam');(await fluid('sea_foam',0,{map:ft.map,roughness:.8})).renderOrder=3;
+ const inst={};const put=(n,t,m4,o={})=>{(inst[n]??={t,o,l:[]}).l.push(m4)};const up=new T.Vector3(0,1,0),M=(p,qn,sc)=>new T.Matrix4().compose(p,qn,sc);
+ for(const [k,x,y,z,a,b] of d.items){const Q=new T.Quaternion().setFromAxisAngle(up,a*6.28),P=new T.Vector3(x,y,z);
+  if(k=='palm'){const H=26+18*a,n=Math.round(H/3.2),ln=.05+.37*b,o=new T.Vector3(Math.cos(a*40)+ox*1.2*0+x/Math.hypot(x,z)*1.2,0,Math.sin(a*40)+z/Math.hypot(x,z)*1.2).normalize();let p=P.clone();p.y-=.9;const g=1.25+.45*b;for(let i=0;i<n;i++){const t=i/n,di=up.clone().addScaledVector(o,ln*(1.7-1.5*t)*Math.min(1,.35+t*2)).normalize(),le=H/n,D=g*(1-.42*t)*(i==0?1.42:i==1?1.12:1);const qq=new T.Quaternion().setFromUnitVectors(up,di).multiply(new T.Quaternion().setFromAxisAngle(up,i*1.7));put('trunk','fiber',M(p.clone().addScaledVector(di,le/2),qq,new T.Vector3(D,le*1.03,D)));p.addScaledVector(di,le)}
+   for(let i=0;i<20;i++){const e=new T.Quaternion().setFromEuler(new T.Euler(1.05-1.6*i/20,i*2.39996+a*9,0,'YXZ'));put('frond','leaf',M(p,e,new T.Vector3(1,1,1).multiplyScalar(.85+.2*((i*7)%5)/5)),{double:1})}
+   for(let i=0;i<4;i++)put('nut','fiber',M(p.clone().add(new T.Vector3(Math.cos(i*1.7)*.75,-.8,Math.sin(i*1.7)*.75)),Q,new T.Vector3(.48,.48,.48)))}
+  else if(k=='rock'){const z0=b>.85?1.1:.3+.35*b;put('rock'+(1+Math.floor(a*4.99)),'rock',M(P.clone().add(new T.Vector3(0,z0*.4,0)),Q,new T.Vector3(z0,z0,z0)))}
+  else put(k,'leaf',M(P,Q,new T.Vector3(1,1,1).multiplyScalar(.7+b*(k=='bush'?1:.8))),{double:1})}
+ for(const n in inst){const i=inst[n],im=new T.InstancedMesh(await mesh(n),new T.MeshStandardMaterial({...await tex(i.t),vertexColors:true,side:i.o.double?T.DoubleSide:T.FrontSide,roughness:1,normalScale:new T.Vector2(1,-1)}),i.l.length);i.l.forEach((m,j)=>im.setMatrixAt(j,m));im.castShadow=im.receiveShadow=true;im.frustumCulled=false;s.add(im)}
+ sh(75);sun.target.position.set(cx,0,cz);const sd=h?[-oz*70+ox*62,15,ox*70+oz*62]:[-oz*50+ox*20,66,ox*50+oz*20];sun.position.set(cx+sd[0],sd[1],cz+sd[2]);if(h){sun.color.set(0xffb070);sun.intensity=5}
+ const w=q.get('cam')||'along',e=(a,b,y)=>[cx+ox*a-oz*b,y,cz+oz*a+ox*b];
+ if(w=='along')look(e(2,-26,d.y+5),e(-4,30,2));if(w=='sea')look(e(-20,0,d.y+7),e(40,14,-1));if(w=='island')look(e(34,-24,5),e(-30,14,9));if(w=='swash')look(e(5,-9,d.y+4.4),e(5.5,2,0));if(w=='air')look(e(210,-120,120),[0,0,0])
+}else sun.target.position.set(0,0,0);
+r.render(s,cam);window.done=1;
+</script>

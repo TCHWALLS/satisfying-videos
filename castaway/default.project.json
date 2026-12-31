@@ -1,0 +1,28 @@
+{
+  "name": "Castaway",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Castaway": { "$path": "src/shared" } },
+    "StarterPlayer": {
+      "$properties": { "CameraMode": "LockFirstPerson" },
+      "StarterPlayerScripts": { "CastawayClient": { "$path": "src/client" } }
+    },
+    "ServerScriptService": { "CastawayServer": { "$path": "src/server" } },
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future",
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.15,
+        "GeographicLatitude": 18
+      }
+    },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false, "Gravity": 50, "FallenPartsDestroyHeight": -400 }
+    }
+  }
+}
