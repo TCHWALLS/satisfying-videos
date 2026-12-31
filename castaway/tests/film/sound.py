@@ -77,7 +77,7 @@ for name, f, v, p, pan, dist in log['events']:
     elif name == 'RockBreak': add(crack(), at, .75, pan)
     elif name == 'Chop': add(wood(p), at, min(1.1, .35 + g) * .6, pan)
     elif name == 'TreeFall': add(fall(next((e[1] - f for e in log['events'] if e[0] == 'TreeLand'), 78) / FPS + .1), at, .8, 0)
-    elif name == 'TreeLand': add(thud(), at, .85, pan)
+    elif name == 'TreeLand': add(thud(), at, .42, pan)
     elif name == 'StepSand': add(sand(.05, .3), at, .55, pan * .3)
     elif name == 'Dig': add(sand(.11, .6 * p - .3), at, .35 + .6 * g, pan)
     elif name == 'Splash': add(splash(), at, min(.4, g * .4), pan)
@@ -87,7 +87,7 @@ pw = per(meta[:, 0])
 if pw.max() > 0:
     for ch in range(2):
         roar = lp(noise(N), 170) * 2.2 + bp(noise(N), 250, 1200) * .5
-        mix[:N, ch] += roar * (.6 + .4 * np.clip(lp(noise(N), 5) * 45, -1, 1)) * np.clip(pw / 7, 0, 1) ** .7 * .17
+        mix[:N, ch] += roar * (.6 + .4 * np.clip(lp(noise(N), 5) * 45, -1, 1)) * np.clip(pw / 7, 0, 1) ** .7 * .24
     i = 0
     while i < N:
         r = 2 + 26 * min(1, pw[i] / 6) if pw[i] > .05 else 0
@@ -96,13 +96,13 @@ if pw.max() > 0:
         if i >= N: break
         n = int(.05 * SR); big = rng.random() < .06
         q = bp(noise(n), rng.uniform(700, 2500), rng.uniform(3500, 11000)) * env(n, .0002, rng.uniform(.001, .006) * (3 if big else 1))
-        add(q, i / SR, rng.exponential(.28) * min(1, .35 + pw[i] / 6) * (2.2 if big else 1), rng.uniform(-.7, .7))
+        add(q, i / SR, rng.exponential(.42) * min(1, .35 + pw[i] / 6) * (2.2 if big else 1), rng.uniform(-.7, .7))
 # a touch of open air
 ir = np.stack([noise(int(.35 * SR)) * np.exp(-np.arange(int(.35 * SR)) / SR / .07) for _ in range(2)], 1); ir /= np.sqrt((ir ** 2).sum(0))
 wetp = np.stack([fftconvolve(mix[:, c], ir[:, c])[:len(mix)] for c in range(2)], 1)
 out = (mix + .10 * wetp)[:N]
 out[:int(.15 * SR)] *= np.linspace(0, 1, int(.15 * SR))[:, None]
 k = int(1.1 * SR); out[-k:] *= np.linspace(1, 0, k)[:, None] ** 1.5
-out = np.tanh(out / np.percentile(np.abs(out), 99.9) * .85) * .89
+out = np.tanh(out / np.percentile(np.abs(out), 99.6) * .8) * .89
 wavfile.write(sys.argv[2], SR, (out * 32767).astype(np.int16))
 print('sound', N / SR, 's', len(log['events']), 'events', sorted(set(e[0] for e in log['events'])))
