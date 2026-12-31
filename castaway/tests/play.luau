@@ -136,6 +136,14 @@ scene("knapping", function()
 	for _, r in Bodies.list do if r.kind == "rock" then sharp = math.max(sharp, r.sharp) end end
 	check("stones break into shards", #Bodies.list > n0, `{n0} -> {#Bodies.list} objects after {hits} blows, best edge {sharp}`)
 	check("a shard has a usable edge", sharp > 0.35)
+	-- a thin flake must beat a chunky lump, whichever way it is turned
+	local function slab(t, turn)
+		local pts = {}
+		for x = -1, 1, 2 do for y = -1, 1, 2 do for z = -1, 1, 2 do table.insert(pts, turn * V3.new(x, y * t, z)) end end end
+		return Bodies.sharpness({ p = pts })
+	end
+	local tilt = R.CFrame.Angles(0.7, 0.4, 0.9)
+	check("thin flakes are sharper than lumps", slab(0.2, tilt) > slab(0.8, tilt) + 0.2 and math.abs(slab(0.2, tilt) - slab(0.2, R.CFrame.new())) < 0.12, `flake {slab(0.2, tilt)} lump {slab(0.8, tilt)}`)
 	frames(10)
 end)
 

@@ -192,14 +192,24 @@ function Bodies.inside(b: Body, p: Vector3): number
 end
 
 -- breaking -------------------------------------------------------------------------------
+local WAYS: { Vector3 } = {}
+for i = 0, 39 do -- directions spread evenly over half a sphere
+	local y = (i + 0.5) / 40
+	local r, a = math.sqrt(1 - y * y), i * 2.39996
+	table.insert(WAYS, V3(r * math.cos(a), y, r * math.sin(a)))
+end
 local function sharpness(m: Mesh): number
-	-- thin, flat pieces with a cut face make edges
-	local lo, hi = m:bounds()
-	local s = hi - lo
-	local a, b, c = s.X, s.Y, s.Z
-	local small, big = math.min(a, b, c), math.max(a, b, c)
-	local mid = a + b + c - small - big
-	return math.clamp(1.25 - 1.15 * small / math.max(mid, 0.01), 0.15, 1)
+	-- any fresh break leaves an edge you can work with; the thinner the flake, the keener it is
+	local thin, wide = math.huge, 0
+	for _, d in WAYS do
+		local lo, hi = math.huge, -math.huge
+		for _, p in m.p do
+			local k = p:Dot(d)
+			lo, hi = math.min(lo, k), math.max(hi, k)
+		end
+		thin, wide = math.min(thin, hi - lo), math.max(wide, hi - lo)
+	end
+	return math.clamp(1.2 - 1.1 * thin / math.max(wide, 0.01), 0.4, 1)
 end
 Bodies.sharpness = sharpness
 
