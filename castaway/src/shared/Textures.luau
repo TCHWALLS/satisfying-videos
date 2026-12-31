@@ -19,7 +19,7 @@ local painters: { [string]: { paint: Painter, bump: number } } = {}
 
 -- Fine sand: wind ripples with sharp lee faces, coarse grains, shell flecks
 painters.sand = {
-	bump = 5.5,
+	bump = 4.2,
 	paint = function(u, v, x, y)
 		local warp = tfbm(u, v, 3, 3, 4, 11)
 		local warp2 = tfbm(u, v, 6, 6, 3, 23)
@@ -29,12 +29,12 @@ painters.sand = {
 		local clump = tfbm(u, v, 40, 40, 3, 7)
 		local grain = hash(x, y, 3)
 		local g2 = hash(x // 2, y // 2, 9)
-		local h = ripple * strength * 0.27 + clump * 0.1 + (grain - 0.5) * 0.06 + (g2 - 0.5) * 0.06
+		local h = ripple * strength * 0.27 + clump * 0.045 + (grain - 0.5) * 0.06 + (g2 - 0.5) * 0.05
 		local tone = 0.9 + 0.045 * warp + 0.035 * clump + (ripple - 0.5) * strength * 0.045
 		tone += (grain - 0.5) * 0.12 + (g2 - 0.5) * 0.08
 		local r, g, b = tone, tone * 0.985, tone * 0.965
-		if g2 > 0.985 then -- dark mineral grains
-			r, g, b = r * 0.58, g * 0.55, b * 0.55
+		if g2 > 0.988 then -- dark mineral grains
+			r, g, b = r * 0.8, g * 0.78, b * 0.77
 		elseif g2 < 0.012 then -- shell
 			r, g, b = 1, 0.99, 0.96
 		end

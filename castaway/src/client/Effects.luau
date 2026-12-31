@@ -60,6 +60,12 @@ function Effects.build()
 		Speed = NumberRange.new(4, 11), SpreadAngle = Vector2.new(48, 48), Acceleration = Vector3.new(0, -46, 0),
 		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-500, 500),
 	})
+	make("smoulder", {
+		Texture = SMOKE, Color = ColorSequence.new(Color3.fromRGB(150, 146, 140)), LightInfluence = 1,
+		Size = seq(0, 0.12, 1, 1.1), Transparency = seq(0, 0.6, 0.3, 0.7, 1, 1), Lifetime = NumberRange.new(0.8, 1.7),
+		Speed = NumberRange.new(0.6, 1.8), SpreadAngle = Vector2.new(16, 16), Acceleration = Vector3.new(0, 1.2, 0), Drag = 0.6,
+		WindAffectsDrag = true, Rotation = NumberRange.new(0, 360),
+	})
 	make("steam", {
 		Texture = SMOKE, Color = ColorSequence.new(Color3.new(1, 1, 1)), LightInfluence = 1,
 		Size = seq(0, 0.4, 1, 2.6), Transparency = seq(0, 0.5, 1, 1), Lifetime = NumberRange.new(0.8, 1.8),

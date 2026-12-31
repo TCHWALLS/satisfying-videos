@@ -44,3 +44,15 @@ Not built yet: saving, touch controls.
 ## Tests
 
 `tests/run.sh` runs everything in about a minute (needs [Lune](https://lune-org.github.io/docs)). `physics.luau` checks the water, sand and erosion. `play.luau` boots the real game code in a mock engine and plays it. The images in `previews/` come from the game's own meshes and textures drawn in a web browser (three.js), not from Roblox.
+
+## Making a film
+
+`tests/film` records a scripted player running the real game code in the mock engine, then draws every frame with three.js. It is not Roblox footage: a small physics stand-in replaces Roblox's, and the lighting is three.js. Needs Lune, Node with Playwright, a copy of three.js, Python with numpy and scipy, and ffmpeg.
+
+```sh
+lune run tests/film/textures.luau work/tex sand foam rock fiber skin leaf ripples   # make work/tex first
+lune run tests/film/fire.luau work/film                                             # the script: what the player does
+THREE=path/to/three node tests/film/render.js work/film 1 1241 1080 1920 1 aa=4     # frames, into work/film/jpg
+python3 tests/film/sound.py work/film work/film.wav                                 # synthesised sound
+ffmpeg -framerate 30 -i work/film/jpg/%05d.jpg -i work/film.wav -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -shortest fire.mp4
+```

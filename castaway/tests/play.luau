@@ -188,8 +188,10 @@ scene("fire", function()
 	local tinder = Bodies.spawn("frond", "frond", R.CFrame.new(base), V3.new(0.6, 0.6, 0.6))
 	local stick = Bodies.spawn("stick", "stick", R.CFrame.new(base + V3.new(0, 0.6, 0)), V3.new(0.4, 3, 0.4))
 	local sparks = 0
-	while not Fire.get(tinder.part).burning and sparks < 60 do sparks += 1 Fire.spark(base + V3.new(0.3, 0.2, 0), 0.4) end
-	check("sparks light tinder", Fire.get(tinder.part).burning, `{sparks} strikes`)
+	-- a decent blow with the stones held two studs above it, twice a second (measured from the scripted player in tests/film)
+	local from = tinder.part.Position + V3.yAxis * (2 + tinder.part.Size.Magnitude * 0.25)
+	while not Fire.get(tinder.part).burning and sparks < 40 do sparks += 1 Fire.spark(from, 0.4) frames(14) end
+	check("striking lights tinder, but not at once", Fire.get(tinder.part).burning and sparks >= 3 and sparks <= 10, `{sparks} strikes`)
 	local caught
 	local warm = 0
 	for i = 1, 300 do

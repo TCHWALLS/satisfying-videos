@@ -360,7 +360,7 @@ function Bodies.contact(b: Body, other: BasePart)
 		Sound.at("RockHit", contact, heft / 14, 1.2 - math.min(0.5, mass * 0.1))
 		if speed > 7 then
 			Effects.burst("spark", contact, 3 + speed * 0.8, -rel)
-			Fire.spark(contact, (speed - 5) * 0.11)
+			Fire.spark(contact, math.min(0.4, (speed - 5) * 0.11)) -- it takes several good blows, however hard
 		end
 		Effects.burst("stone", contact, heft * 0.4, -rel)
 		-- energy above a threshold cracks stone; small stones are tougher for their size

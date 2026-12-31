@@ -3,7 +3,7 @@
 -- and an error for any property, method, event or value type that Roblox's API reference doesn't have.
 local serde = require("@lune/serde")
 local fs = require("@lune/fs")
-local task = require("@lune/task")
+local task = table.clone(require("@lune/task")) -- a copy, so tests/film can swap in a simulated clock
 local R = require("@lune/roblox")
 local API = serde.decode("json", fs.readFile("tests/api.json"))
 local V3, CF = R.Vector3, R.CFrame
@@ -16,7 +16,7 @@ local function problem(msg)
 	end
 end
 
-local function lookup(class, group, name)
+local function find(class, group, name)
 	local c = API[class]
 	if not c then return nil end
 	if group == "events" then
@@ -25,10 +25,22 @@ local function lookup(class, group, name)
 		return c[group][name]
 	end
 	for _, p in c.inherits do
-		local r = lookup(p, group, name)
+		local r = find(p, group, name)
 		if r ~= nil then return r end
 	end
 	return nil
+end
+local known = {}
+local function lookup(class, group, name)
+	local key = class .. group .. tostring(name)
+	local v = known[key]
+	if v == nil then
+		v = find(class, group, name)
+		if v == nil then v = false end
+		known[key] = v
+	end
+	if v == false then return nil end
+	return v
 end
 local function isA(class, base)
 	if class == base then return true end
@@ -72,6 +84,7 @@ local function typeOk(want, v, inst)
 end
 
 local methods = {}
+E.methods = methods
 local Instance_ = {}
 local meta = {}
 local function new(class, parent)
@@ -131,7 +144,6 @@ meta.__index = function(self, k)
 		return v
 	end
 	for _, c in self.__kids do if c.__p.Name == k then return c end end
-	if self.__custom and self.__custom[k] ~= nil then return self.__custom[k] end
 	problem(`{class}.{k} does not exist`)
 	return nil
 end
@@ -260,6 +272,7 @@ function methods.Spherecast(s, o, _, d, params) return methods.Raycast(s, o, d, 
 local function content(o) return { __content = true, Object = o } end
 local Mesh, Image = {}, {}
 Mesh.__index, Image.__index = Mesh, Image
+E.Mesh = Mesh
 function Mesh:BatchAdd(attr, data, extra)
 	assert(not self.dead, "destroyed mesh used")
 	local k = tostring(attr):match("(%w+)$")

@@ -42,6 +42,8 @@ type Hand = {
 	grip: CFrame, -- hand relative to object
 	gripPose: { { number } }?,
 	arm: CFrame,
+	upper: MeshPart?,
+	upperSize: Vector3,
 	vis: { number },
 	nis: { number },
 }
@@ -67,7 +69,14 @@ local carries: { [Body]: Carry } = {}
 
 function Hands.build(tone: Color3, progress: () -> ())
 	skin = HandModel.build(Config.HandVoxel, progress)
+	local arm = Factory.part(HandModel.upperArm(), { material = "skin", tint = tone })
 	for _, side in { 1, -1 } do
+		local upper: MeshPart? = nil
+		if arm then
+			upper = if side == 1 then arm else arm:Clone();
+			(upper :: MeshPart).Name = "UpperArm";
+			(upper :: MeshPart).Parent = Workspace
+		end
 		local m = skin.mesh:clone()
 		if side == -1 then
 			for i, p in m.p do
@@ -91,6 +100,7 @@ function Hands.build(tone: Color3, progress: () -> ())
 			pose = HandModel.pose(0.3), want = HandModel.pose(0.3), shown = -1,
 			cf = CFrame.new(0, -50, 0), from = CFrame.new(), phase = "idle", t = 0, time = 0.3, body = nil,
 			grip = CFrame.new(), gripPose = nil, arm = CFrame.new(),
+			upper = upper, upperSize = if arm then arm.Size else Vector3.one,
 			vis = if live then table.move(live.v, 1, count, 1, {}) else {},
 			nis = if live then table.move(live.n, 1, count, 1, {}) else {},
 		}
@@ -99,8 +109,8 @@ end
 
 function Hands.setTone(tone: Color3)
 	for _, h in hands do
-		if h.live then
-			local sa = h.live.part:FindFirstChildOfClass("SurfaceAppearance")
+		for _, part in { h.live and h.live.part, h.upper } :: { any } do
+			local sa = part and part:FindFirstChildOfClass("SurfaceAppearance")
 			if sa then
 				sa.Color = tone
 			end
@@ -386,8 +396,9 @@ function Hands.dig(aim: Aim)
 end
 
 -- arms ---------------------------------------------------------------------------------------------
+local SHOULDER = V3(0.62, -0.95, 0.35)
 local function elbow(h: Hand, cam: CFrame, wrist: Vector3): Vector3
-	local shoulder = cam * V3(0.62 * h.side, -0.95, 0.35)
+	local shoulder = cam * (if h.side == 1 then SHOULDER else SHOULDER * FLIP)
 	local upper, lower = 1.05, 0.98
 	local d = wrist - shoulder
 	local len = math.clamp(d.Magnitude, 0.2, upper + lower - 0.02)
@@ -432,6 +443,19 @@ local function draw(h: Hand, dt: number, cam: CFrame)
 	local x, y, z = h.arm:ToOrientation()
 	sig += (x + y * 3 + z * 5) * 2
 	live.part.CFrame = h.cf
+	local upper = h.upper
+	if upper then
+		-- from where the forearm really ends (wrists only bend so far) back to the shoulder
+		local tip = h.arm * V3(0, 0, 0.9)
+		local from = h.cf * (if h.side == 1 then tip else tip * FLIP)
+		local span = cam * (if h.side == 1 then SHOULDER else SHOULDER * FLIP) - from
+		local y = span.Unit
+		from -= y * 0.13 -- the rounded end sits inside the forearm, so the elbow bends without a gap
+		span += y * 0.13
+		local len = span.Magnitude
+		upper.Size = V3(h.upperSize.X, len, h.upperSize.Z)
+		upper.CFrame = CFrame.fromMatrix(from + span / 2, y:Cross(cam.LookVector).Unit, y)
+	end
 	if math.abs(sig - h.shown) > 0.012 then
 		h.shown = sig
 		HandModel.skin(skin, h.pose, h.arm, h.side == -1, h.outP, h.outN)
@@ -537,7 +561,7 @@ function Hands.update(dt: number)
 			local s = h.side
 			local run = math.min(1, Player.velocity.Magnitude / 15)
 			local swing = math.sin(restBob * 2.1 + (if s == 1 then 0 else math.pi)) * 0.12 * run
-			local rest = CFrame.new(0.62 * s, -1.02 + 0.13 * run + math.sin(restBob * 1.3) * 0.01, -0.62 + swing) * CFrame.Angles(0.45 + swing, 0.18 * s, -1.25 * s)
+			local rest = CFrame.new(0.62 * s, -1.2 + 0.18 * run + math.sin(restBob * 1.3) * 0.01, -0.62 + swing) * CFrame.Angles(0.45 + swing, 0.18 * s, -1.25 * s)
 			if Player.swimming then
 				local q = os.clock() * 4.2
 				rest = CFrame.new((0.45 + 0.4 * math.max(0, math.sin(q))) * s, -0.62, -1.25 + 0.5 * math.cos(q)) * CFrame.Angles(0.1, -0.5 * s * math.sin(q), -0.5 * s)

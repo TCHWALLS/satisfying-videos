@@ -270,6 +270,33 @@ function Hand.build(voxel: number, progress: (() -> ())?): Skinned
 	return { mesh = m, bone = bone }
 end
 
+-- Elbow to shoulder, along +Y from -0.5 to 0.5 (stretched to fit). Only ever glimpsed on a long reach,
+-- but without it the forearm would end in mid-air.
+function Hand.upperArm(): Mesh
+	local m = MeshData.new()
+	local RINGS, SIDES = 14, 18
+	for i = 0, RINGS do
+		local t = i / RINGS
+		local y = t - 0.5
+		local r = 0.121 + 0.05 * Noise.smooth(0, 0.75, t)
+		if t < 0.12 then -- round the elbow off
+			r *= math.sqrt(math.max(0, 1 - (1 - t / 0.12) ^ 2))
+		end
+		for k = 0, SIDES do
+			local a = k / SIDES * math.pi * 2
+			local out = V3(math.cos(a), 0, math.sin(a))
+			m:vert(out * r + V3(0, y, 0), (out + V3(0, if t < 0.12 then -(1 - t / 0.12) * 2 else -0.1, 0)).Unit, Vector2.new(k / SIDES * 2, t * 2.6), Color3.new(0.97, 0.97, 0.97))
+		end
+	end
+	for i = 0, RINGS - 1 do
+		for k = 1, SIDES do
+			local a = i * (SIDES + 1) + k
+			m:quad(a, a + SIDES + 1, a + SIDES + 2, a + 1)
+		end
+	end
+	return m
+end
+
 -- Linear-blend skinning. forearm = transform of the forearm relative to the hand (bend at the wrist).
 -- mirror = true makes a left hand. Writes into outP / outN.
 function Hand.skin(s: Skinned, pose: Pose, forearm: CFrame, mirror: boolean, outP: { Vector3 }, outN: { Vector3 })

@@ -18,6 +18,7 @@ export type Fuel = {
 	damp: number,
 	tinder: boolean,
 	burning: boolean,
+	lit: number, -- seconds since it caught
 	rig: { Instance },
 	light: PointLight?,
 	tint: SurfaceAppearance?,
@@ -30,7 +31,7 @@ Fire.burning = burning
 function Fire.add(part: BasePart, need: number, seconds: number, tinder: boolean, onBurnt: (() -> ())?): Fuel
 	local f: Fuel = {
 		part = part, need = need, fuel = seconds, full = seconds, heat = 0, damp = 0, tinder = tinder,
-		burning = false, rig = {}, light = nil, tint = part:FindFirstChildOfClass("SurfaceAppearance"), onBurnt = onBurnt,
+		burning = false, lit = 0, rig = {}, light = nil, tint = part:FindFirstChildOfClass("SurfaceAppearance"), onBurnt = onBurnt,
 	}
 	fuels[part] = f
 	return f
@@ -52,14 +53,31 @@ local function seq(a: number, b: number, c: number): NumberSequence
 	return NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(0.3, b), NumberSequenceKeypoint.new(1, c) })
 end
 
+-- a fire starts as a lick of flame and takes a few seconds to fill out
+local function size(f: Fuel): number
+	local s = f.part.Size
+	return math.clamp((s.X * s.Y * s.Z) ^ (1 / 3), 0.35, 1.6)
+end
+local function grown(f: Fuel): number
+	return 0.22 + 0.78 * Noise.smooth(0, if f.tinder then 3 else 5, f.lit)
+end
+local function feed(f: Fuel)
+	local flame = f.rig[1]
+	if flame and flame:IsA("ParticleEmitter") then
+		local g, w = grown(f), size(f)
+		flame.Rate = (30 + 26 * w) * g
+		flame.Size = seq(w * 0.5 * g, w * 0.95 * g, 0.05)
+	end
+end
+
 function Fire.ignite(f: Fuel)
 	if f.burning or f.fuel <= 0 or f.damp > 0.5 then
 		return
 	end
 	f.burning = true
+	f.lit = 0
 	table.insert(burning, f)
-	local s = f.part.Size
-	local size = math.clamp((s.X * s.Y * s.Z) ^ (1 / 3), 0.35, 1.6)
+	local size = size(f)
 	local flame = Instance.new("ParticleEmitter")
 	flame.Texture = "rbxasset://textures/particles/fire_main.dds"
 	flame.Color = ColorSequence.new({
@@ -115,6 +133,7 @@ function Fire.ignite(f: Fuel)
 	ember.Drag = 1
 	ember.Parent = f.part
 	f.rig = { flame, smoke, ember }
+	feed(f)
 	-- a few shadow-casting lights look far better than many flat ones
 	local lights = 0
 	for _, b in burning do
@@ -168,8 +187,10 @@ function Fire.spark(pos: Vector3, strength: number): boolean
 	for part, f in fuels do
 		if f.tinder and not f.burning and f.damp < 0.1 then
 			local d = (part.Position - pos).Magnitude - part.Size.Magnitude * 0.25
-			if d < 2.4 then
-				f.heat += strength * (1 - math.max(d, 0) / 2.4)
+			if d < 3.6 then
+				f.heat += strength * (1 - math.max(d, 0) / 3.6)
+				-- it smokes more the closer it is to catching
+				Effects.burst("smoulder", part.Position, 1 + 7 * math.min(1, f.heat / f.need))
 				if f.heat > f.need then
 					Fire.ignite(f)
 					return true
@@ -197,7 +218,7 @@ function Fire.update(dt: number)
 		local l = f.light
 		if l then
 			-- irregular flicker, plus a slight wander so shadows dance
-			l.Brightness = (2.4 + 1.3 * math.noise(now * 7, f.full) + 0.6 * math.noise(now * 19, f.full)) * math.min(1, f.fuel / 6)
+			l.Brightness = (2.4 + 1.3 * math.noise(now * 7, f.full) + 0.6 * math.noise(now * 19, f.full)) * math.min(1, f.fuel / 6) * grown(f)
 		end
 	end
 	clock += dt
@@ -213,6 +234,10 @@ function Fire.update(dt: number)
 			continue
 		end
 		f.fuel -= step
+		if f.lit < 6 then
+			f.lit += step
+			feed(f)
+		end
 		local pos = f.part.Position
 		local depth, surface = Water.at(pos.X, pos.Z)
 		if depth > 0.05 and pos.Y - f.part.Size.Y * 0.3 < surface then
@@ -256,7 +281,7 @@ function Fire.update(dt: number)
 	end
 	for _, f in fuels do
 		if not f.burning then
-			f.heat = math.max(0, f.heat - step * 0.35)
+			f.heat = math.max(0, f.heat - step * (if f.tinder then 0.08 else 0.35)) -- embers linger in tinder
 			f.damp = math.max(0, f.damp - step * 0.006)
 		end
 	end
