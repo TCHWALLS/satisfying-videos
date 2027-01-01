@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quarry Drop</title>
+<meta name="claude:search" content="Quarry Drop is a 3D rock crushing idle game. Tap boulders off a limestone quarry face and watch them fall through a jaw crusher, toothed rolls and an impact mill, splitting into gravel and grit, then load trucks that deliver to building sites. Buy upgrades, blast the face and open richer seams. Similar to quarry, crusher and mining tycoon games.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="Quarry">
+    <div id="scene"><p id="wait">Opening the quarry…</p></div>
+    <div id="pops" aria-hidden="true"></div>
+    <header>
+      <div id="money"><h1>Quarry Drop</h1><b id="cash">$0</b><span id="rate">$0 a minute</span></div>
+      <div id="job"><span id="jobName"></span><div class="bar"><i id="jobBar"></i></div><span id="jobInfo"></span></div>
+      <button id="mute" type="button" aria-pressed="false">Sound on</button>
+    </header>
+    <p id="hint" role="status"></p>
+    <nav id="views" aria-label="Camera"></nav>
+    <div id="acts"><button id="mine" type="button">Break rock</button><button id="blast" type="button"><i></i><span>Blast</span></button></div>
+  </section>
+  <aside aria-label="Upgrades">
+    <div id="load"><p><b>Last load</b> <span id="loadInfo">None delivered yet</span></p><div id="mix"></div><p id="block"></p></div>
+    <div id="tabs" role="tablist"></div>
+    <div id="shop"></div>
+    <footer><button id="reset" type="button">Start over</button><span>Saves in this browser</span></footer>
+  </aside>
+</main>
+<script>addEventListener('error', () => { const w = document.getElementById('wait'); if (w) w.textContent = 'The 3D view could not start. Try another browser, or turn on hardware acceleration.'; });</script>
+<script src="lib/three.min.js"></script>
+<script src="physics.js"></script>
+<script src="plant.js"></script>
+<script src="econ.js"></script>
+<script src="audio.js"></script>
+<script src="view.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
